@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added (CPO-052, CPO-053, CPO-054, CPO-055)
-- Offline Ed25519 licence key format (`copio_lic_v1.<payload>.<sig>`), zero-dependency WebCrypto verifier (`sdk/license-token.js`), and CLI keygen/issuer/verifier (`scripts/license/issue.mjs`).
+## [0.1.10] - 2026-12-09
+
+### Added (CPO-052, CPO-053, CPO-054, CPO-055, CPO-071)
+- Offline Ed25519 licence key format (`copio_lic_v1.<payload>.<sig>`), zero-dependency WebCrypto verifier (`sdk/license-token.js`), registered `k2026-01` public key, and CLI keygen/issuer/verifier (`scripts/license/issue.mjs`).
 - Exported `LicenseManager` from `@copio/sdk` and `@copio/sdk/core` with offline signature, tier, and perpetual `updatesUntil` verification (`LicenseManager.setLicenseKey(key)` globally and `<copio-scanner license-key="...">` / `CopioEngine` per instance), friendly console diagnostics, and safe degradation to `'community'` mode.
 - Added central tier-based feature gating (`isEnabled(feature)`, `isFeatureLicensed(feature)`, `getFeatureGateReason(feature)` on `CopioEngine` and `<copio-scanner>`, plus `LicenseManager.isFeatureLicensed(feature)`), preventing heavy commercial modules (Tesseract OCR, Sauvola B&W, multi-page/searchable PDF, PDF import, ZIP export, P2P sync) from loading in Community mode and displaying a tasteful "Requires Copio Commercial" affordance on gated toolbar controls.
 - Added a subtle, non-obstructive "Powered by Copio" watermark badge to `<copio-scanner>` and `<copio-handoff>` in Community mode (linking to `https://copio.netlify.app`, never added to exported files) that is automatically removed when a valid commercial licence key is active.
+- Added lazy Web Worker auto-enhance and colour modes (`original`, `auto`, `grayscale`, `bw`) powered by `js/lib/copio-filter-worker.js` with filter pill UI in `<copio-scanner>`.
 
+### Fixed
+- Validated `page_end` chunk completeness and tightened session state guards in `HandoffSession`.
+- Shared global `LicenseManager` across standalone scanner and core bundles, and re-ran `<copio-scanner>` `#syncView` when license or state changes arrive while a render is in flight.
 ## [0.1.9] - 2026-11-30
 
 ### Fixed (CPO-064)
@@ -80,7 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial `@copio/sdk` release (`<copio-scanner>`, `CopioEngine`, Ports & Adapters, Tesseract WASM OCR, PDFKit / Searchable PDF export, and P2P Sync).
 
-[Unreleased]: https://github.com/edwilliams/copio/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/edwilliams/copio/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/edwilliams/copio/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/edwilliams/copio/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/edwilliams/copio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/edwilliams/copio/releases/tag/v0.1.7
