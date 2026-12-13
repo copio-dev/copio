@@ -39,6 +39,7 @@ const STATIC_DIRS = [
   'js',
   'sdk',
   'demo',
+  'sandbox',
 ];
 
 async function exists(p) {

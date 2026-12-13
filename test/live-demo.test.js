@@ -109,3 +109,82 @@ describe('CPO-085: Live Interactive Demo (Dynamic Snippet & StackBlitz Links)', 
     expect(snippetEl.textContent).to.include('--copio-color-primary: #e11d48;');
   });
 });
+
+describe('CPO-103: /sandbox Route & Mobile Responsive Layout', () => {
+  let iframe;
+
+  afterEach(() => {
+    if (iframe) {
+      iframe.remove();
+      iframe = null;
+    }
+  });
+
+  it('serves /sandbox/index.html with root-relative /dist/ imports, setAssetBase, and valid favicons', async () => {
+    const res = await fetch('/sandbox/index.html');
+    expect(res.status).to.equal(200);
+    const html = await res.text();
+
+    expect(html).to.include("import { COPIO_EVENTS } from '/dist/scanner.js'");
+    expect(html).to.include("import { registerService, LicenseManager } from '/dist/core.js'");
+    expect(html).to.include("import { setAssetBase } from '/dist/index.js'");
+    expect(html).to.include("setAssetBase('/dist/')");
+    expect(html).to.include('href="/copio.svg"');
+    expect(html).to.include('href="/favicon.ico"');
+    expect(html).to.not.include('assets/icons/favicon');
+  });
+
+  for (const vp of [
+    { name: '375x667', width: 375, height: 667 },
+    { name: '390x844', width: 390, height: 844 },
+  ]) {
+    it(`renders /sandbox/index.html cleanly at ${vp.name} with zero horizontal overflow and responsive controls`, async () => {
+      iframe = document.createElement('iframe');
+      iframe.style.width = `${vp.width}px`;
+      iframe.style.height = `${vp.height}px`;
+      iframe.style.border = '0';
+      iframe.src = '/sandbox/index.html';
+      document.body.appendChild(iframe);
+
+      await waitForIframeLoad(iframe);
+      await wait(150);
+
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+
+      // Default mobile state: no horizontal overflow, controls collapsed, inspector collapsed
+      expect(doc.documentElement.scrollWidth).to.be.at.most(vp.width);
+      const controlsToggle = doc.getElementById('toggle-controls-btn');
+      const controlsPanel = doc.getElementById('sandbox-controls');
+      const inspectorDrawer = doc.getElementById('inspector-drawer');
+      const mobileInspectorBtn = doc.getElementById('mobile-toggle-inspector-btn');
+
+      expect(controlsToggle).to.exist;
+      expect(controlsToggle.getAttribute('aria-expanded')).to.equal('false');
+      expect(win.getComputedStyle(controlsPanel).display).to.equal('none');
+      expect(win.getComputedStyle(inspectorDrawer).display).to.equal('none');
+
+      // Expand mobile controls and verify zero horizontal overflow
+      controlsToggle.click();
+      await wait(40);
+      expect(controlsToggle.getAttribute('aria-expanded')).to.equal('true');
+      expect(win.getComputedStyle(controlsPanel).display).to.equal('flex');
+      expect(doc.documentElement.scrollWidth).to.be.at.most(vp.width);
+
+      // Open stacked inspector panel and verify it stacks vertically with zero horizontal overflow
+      mobileInspectorBtn.click();
+      await wait(40);
+      expect(mobileInspectorBtn.getAttribute('aria-pressed')).to.equal('true');
+      expect(win.getComputedStyle(inspectorDrawer).display).to.equal('flex');
+      const stageRect = doc.querySelector('.sandbox-stage-center').getBoundingClientRect();
+      const inspectorRect = inspectorDrawer.getBoundingClientRect();
+      expect(inspectorRect.top).to.be.at.least(stageRect.bottom - 2);
+      expect(doc.documentElement.scrollWidth).to.be.at.most(vp.width);
+
+      // Switch to handoff scenario and verify zero horizontal overflow
+      doc.querySelector('[data-scenario-btn="handoff"]').click();
+      await wait(60);
+      expect(doc.documentElement.scrollWidth).to.be.at.most(vp.width);
+    });
+  }
+});

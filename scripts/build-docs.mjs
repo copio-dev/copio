@@ -455,7 +455,7 @@ function buildPageHtml({ page, pages, version }) {
 
     <div class="docs-header-right">
       <button type="button" id="docs-theme-toggle" class="docs-icon-btn" aria-label="Toggle color theme" title="Toggle theme">◐</button>
-      <a class="docs-sandbox-link" href="/">Live Sandbox ↗</a>
+      <a class="docs-sandbox-link" href="/sandbox">Live Sandbox ↗</a>
     </div>
   </header>
 

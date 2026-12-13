@@ -8,7 +8,7 @@ Capture, crop, binarize, OCR, and compile multi-page Searchable PDFs 100% client
 [![Scanner Bundle](https://img.shields.io/badge/scanner%20bundle-54%20KB%20gzip-16a34a)](#entry-points--bundle-sizes)
 [![Zero Cloud Uploads](https://img.shields.io/badge/privacy-100%25%20on--device-10b981)](#use-cases)
 
-👉 **[Live Interactive SDK Sandbox & Event Inspector →](https://copio.dev)**
+👉 **[Live Interactive SDK Sandbox & Event Inspector →](https://copio.dev/sandbox)**
 
 ---
 
