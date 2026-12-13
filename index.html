@@ -473,6 +473,33 @@
       color: #e2e8f0;
       overflow-x: auto;
       white-space: nowrap;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    }
+
+    .install-cmd::-webkit-scrollbar,
+    .code-pane pre::-webkit-scrollbar,
+    .table-wrap::-webkit-scrollbar {
+      height: 5px;
+    }
+
+    .install-cmd::-webkit-scrollbar-track,
+    .code-pane pre::-webkit-scrollbar-track,
+    .table-wrap::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .install-cmd::-webkit-scrollbar-thumb,
+    .code-pane pre::-webkit-scrollbar-thumb,
+    .table-wrap::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+
+    .install-cmd::-webkit-scrollbar-thumb:hover,
+    .code-pane pre::-webkit-scrollbar-thumb:hover,
+    .table-wrap::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
     }
 
     .install-cmd .prompt {
@@ -1077,6 +1104,8 @@
       font-size: 13px;
       line-height: 1.6;
       color: #e2e8f0;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
     }
 
     .code-pane pre code {
@@ -1113,6 +1142,9 @@
     }
 
     .sb-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 12.5px;
       font-weight: 600;
       padding: 4px 10px;
@@ -1128,6 +1160,19 @@
       text-decoration: none;
     }
 
+    .sb-pill-soon {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
     /* ==========================================================================
        COMPARISON TABLE
        ========================================================================== */
@@ -1137,6 +1182,8 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       background: var(--surface);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
     }
 
     .compare-table {
@@ -2023,7 +2070,7 @@
           </ul>
 
           <div style="display:flex; flex-wrap:wrap; gap:12px;">
-            <a class="btn btn-primary" href="/sandbox">Try Handoff in Sandbox &rarr;</a>
+            <a class="btn btn-primary" href="/sandbox#handoff">Try Handoff in Sandbox &rarr;</a>
             <a class="btn btn-secondary" href="/docs/handoff/">Read Handoff Guide</a>
           </div>
         </div>
@@ -2119,6 +2166,7 @@
               <button type="button" class="tab-btn" role="tab" id="tab-react" aria-selected="false" aria-controls="panel-react" data-fw-tab="react">React</button>
               <button type="button" class="tab-btn" role="tab" id="tab-vue" aria-selected="false" aria-controls="panel-vue" data-fw-tab="vue">Vue 3</button>
               <button type="button" class="tab-btn" role="tab" id="tab-angular" aria-selected="false" aria-controls="panel-angular" data-fw-tab="angular">Angular</button>
+              <button type="button" class="tab-btn" role="tab" id="tab-svelte" aria-selected="false" aria-controls="panel-svelte" data-fw-tab="svelte">Svelte</button>
               <button type="button" class="tab-btn" role="tab" id="tab-cdn" aria-selected="false" aria-controls="panel-cdn" data-fw-tab="cdn">CDN (No Build)</button>
             </div>
             <button type="button" class="copy-pill" id="copy-fw-snippet">Copy Snippet</button>
@@ -2203,6 +2251,27 @@ scanner.<span class="tok-f">addEventListener</span>(COPIO_EVENTS.SCAN_COMPLETE, 
 }</code></pre>
           </div>
 
+          <!-- Svelte -->
+          <div class="code-pane" role="tabpanel" id="panel-svelte" aria-labelledby="tab-svelte">
+<pre><code>&lt;<span class="tok-t">script</span> <span class="tok-a">lang</span>=<span class="tok-s">"ts"</span>&gt;
+  <span class="tok-k">import</span> <span class="tok-s">'@copio/sdk/scanner'</span>;
+  <span class="tok-k">import</span> { setAssetBase } <span class="tok-k">from</span> <span class="tok-s">'@copio/sdk'</span>;
+
+  <span class="tok-f">setAssetBase</span>(<span class="tok-s">'/assets/copio/'</span>);
+
+  <span class="tok-k">function</span> <span class="tok-f">handleComplete</span>(event: CustomEvent) {
+    console.<span class="tok-f">log</span>(<span class="tok-s">'Scanned pages:'</span>, event.detail.pages);
+  }
+&lt;/<span class="tok-t">script</span>&gt;
+
+&lt;<span class="tok-t">copio-scanner</span>
+  <span class="tok-a">mode</span>=<span class="tok-s">"batch"</span>
+  <span class="tok-a">aspect</span>=<span class="tok-s">"a4"</span>
+  <span class="tok-a">theme</span>=<span class="tok-s">"dark"</span>
+  <span class="tok-a">on:copio:scan-complete</span>={handleComplete}
+/&gt;</code></pre>
+          </div>
+
           <!-- CDN -->
           <div class="code-pane" role="tabpanel" id="panel-cdn" aria-labelledby="tab-cdn">
 <pre><code>&lt;<span class="tok-t">script</span> <span class="tok-a">type</span>=<span class="tok-s">"module"</span> <span class="tok-a">src</span>=<span class="tok-s">"https://unpkg.com/@copio/sdk/dist/cdn.js"</span>&gt;&lt;/<span class="tok-t">script</span>&gt;
@@ -2225,6 +2294,8 @@ scanner.<span class="tok-f">addEventListener</span>(COPIO_EVENTS.SCAN_COMPLETE, 
               <a class="sb-link" href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/react" target="_blank" rel="noopener noreferrer">React</a>
               <a class="sb-link" href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vue" target="_blank" rel="noopener noreferrer">Vue</a>
               <a class="sb-link" href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/angular" target="_blank" rel="noopener noreferrer">Angular</a>
+              <a class="sb-link" href="/docs/framework-integration/#svelte">Svelte <span class="sb-pill-soon">Sandbox Soon</span></a>
+              <a class="sb-link" href="mailto:hello@copio.dev?subject=React%20Native%20%2F%20Expo%20SDK%20Early%20Access">React Native / Expo <span class="sb-pill-soon">Coming Soon</span></a>
             </div>
             <a href="/docs/getting-started/">Full 5-minute Quickstart &rarr;</a>
           </div>
@@ -2479,7 +2550,7 @@ scanner.<span class="tok-f">addEventListener</span>(COPIO_EVENTS.SCAN_COMPLETE, 
     <section class="section section-alt" id="showcase">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker">Dogfooded in Production</div>
+          <div class="section-kicker">Live Reference Apps</div>
           <h2>Built with <code>@copio/sdk</code>.</h2>
           <p>
             Explore two standalone, offline-first PWAs powered by the exact same Web Components and headless engine shipped on npm.

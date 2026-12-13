@@ -182,6 +182,41 @@ describe('CPO-038: Theming via CSS Custom Properties & Shadow ::part()', () => {
       expect(html).to.include('copio-scanner');
       expect(html).to.include('--copio-color-primary');
       expect(html).to.include('::part(');
+      expect(html).to.not.include('reset.css');
+    });
+
+    it('renders demo/theming.html with vertical scrolling enabled (no overflow:hidden lock)', async () => {
+      const iframe = document.createElement('iframe');
+      iframe.style.width = '1280px';
+      iframe.style.height = '600px';
+      iframe.src = '/demo/theming.html';
+      document.body.appendChild(iframe);
+
+      try {
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Timed out loading /demo/theming.html')), 8000);
+          iframe.addEventListener(
+            'load',
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            { once: true },
+          );
+        });
+
+        const win = iframe.contentWindow;
+        const doc = iframe.contentDocument;
+        const htmlStyle = win.getComputedStyle(doc.documentElement);
+        const bodyStyle = win.getComputedStyle(doc.body);
+
+        expect(htmlStyle.overflowY).to.not.equal('hidden');
+        expect(bodyStyle.overflowY).to.not.equal('hidden');
+        expect(bodyStyle.position).to.not.equal('absolute');
+        expect(doc.documentElement.scrollHeight).to.be.greaterThan(600);
+      } finally {
+        iframe.remove();
+      }
     });
   });
 });

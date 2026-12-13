@@ -232,9 +232,14 @@ describe('CPO-083: Product & Commercial Website at / (copio.dev)', () => {
     expect(html).to.include('id="pricing"');
     expect(html).to.include('id="faq"');
     expect(html).to.include('href="/sandbox"');
+    expect(html).to.include('href="/sandbox#handoff"');
     expect(html).to.include('href="/docs/"');
     expect(html).to.include('href="/demo"');
     expect(html).to.include('href="#pricing"');
+    expect(html).to.include('Live Reference Apps');
+    expect(html).to.not.include('Dogfooded in Production');
+    expect(html).to.include('data-fw-tab="svelte"');
+    expect(html).to.include('React Native / Expo');
 
     // Pricing tiers & Relay plans (docs/strategy/03-pricing.md)
     expect(html).to.include('$499');
@@ -324,4 +329,20 @@ describe('CPO-083: Product & Commercial Website at / (copio.dev)', () => {
       expect(doc.documentElement.scrollWidth).to.be.at.most(vp.width);
     });
   }
+
+  it('deep-links /sandbox/index.html#handoff directly into the Phone-to-Desktop Handoff scenario', async () => {
+    iframe = document.createElement('iframe');
+    iframe.style.width = '1280px';
+    iframe.style.height = '800px';
+    iframe.src = '/sandbox/index.html#handoff';
+    document.body.appendChild(iframe);
+
+    await waitForIframeLoad(iframe);
+
+    const doc = iframe.contentDocument;
+    await waitForCondition(
+      () => doc.querySelector('[data-scenario-btn="handoff"]')?.getAttribute('aria-pressed') === 'true',
+    );
+    expect(doc.getElementById('handoff-stage-container')?.classList.contains('active')).to.equal(true);
+  });
 });
