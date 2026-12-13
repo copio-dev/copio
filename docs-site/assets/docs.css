@@ -104,13 +104,8 @@ a:hover {
   width: 28px;
   height: 28px;
   border-radius: 7px;
-  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 14px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .docs-version-badge {

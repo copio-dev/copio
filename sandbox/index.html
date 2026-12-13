@@ -73,14 +73,9 @@
       width: 30px;
       height: 30px;
       border-radius: 8px;
-      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-weight: 800;
-      font-size: 15px;
-      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+      display: block;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25);
     }
 
     .sandbox-brand-title {
@@ -1273,7 +1268,7 @@
     <header class="sandbox-topbar">
       <div class="sandbox-brand-row">
         <a href="/" class="sandbox-brand" style="text-decoration: none; color: inherit;" title="Back to copio.dev">
-          <div class="sandbox-brand-logo">C</div>
+          <img class="sandbox-brand-logo" src="/copio.svg" alt="" width="30" height="30" />
           <div>
             <div class="sandbox-brand-title">Copio SDK Sandbox</div>
           </div>
