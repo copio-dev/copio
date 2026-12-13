@@ -425,6 +425,7 @@ function buildPageHtml({ page, pages, version }) {
   <title>${escapeHtml(page.title)} — Copio SDK Docs</title>
   <meta name="description" content="${escapeHtml(page.description || 'Copio SDK documentation')}" />
   <link rel="icon" type="image/svg+xml" href="/copio.svg" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="stylesheet" href="/docs/docs.css" />
 </head>
 <body>
@@ -432,7 +433,7 @@ function buildPageHtml({ page, pages, version }) {
     <div class="docs-header-left">
       <button type="button" class="docs-menu-btn" id="docs-menu-btn" aria-label="Toggle navigation" aria-expanded="false">☰</button>
       <a class="docs-brand" href="/docs/">
-        <span class="docs-brand-logo">C</span>
+        <img class="docs-brand-logo" src="/copio.svg" alt="" width="28" height="28" />
         <span class="docs-brand-name">Copio Docs</span>
       </a>
       <span class="docs-version-badge">v${escapeHtml(version)}</span>

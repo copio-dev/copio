@@ -454,13 +454,13 @@ describe('CPO-034: <copio-scanner> Embeddable Custom Element', () => {
       expect(thumbStyle.height).to.equal('70px');
     });
 
-    it('serves the interactive <copio-scanner> container-query sandbox on root index.html importing ./dist/scanner.js', async () => {
-      const res = await fetch('/index.html');
+    it('serves the interactive <copio-scanner> container-query sandbox on /sandbox/index.html importing /dist/scanner.js', async () => {
+      const res = await fetch('/sandbox/index.html');
       expect(res.status).to.equal(200);
       const html = await res.text();
 
-      expect(html).to.include("import { COPIO_EVENTS } from './dist/scanner.js'");
-      expect(html).to.include("import { registerService, LicenseManager } from './dist/core.js'");
+      expect(html).to.include("import { COPIO_EVENTS } from '/dist/scanner.js'");
+      expect(html).to.include("import { registerService, LicenseManager } from '/dist/core.js'");
       expect(html).to.include('<copio-scanner');
       expect(html).to.include('data-container-btn="modal"');
       expect(html).to.include('data-container-btn="drawer"');
