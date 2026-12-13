@@ -1,0 +1,2662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Copio SDK — Embeddable Document Scanner Web Component</title>
+  <meta name="description" content="Embeddable, zero-config &lt;copio-scanner&gt; Web Component for mobile document scanning, non-destructive crop/rotate/B&amp;W editing, and client-side OCR." />
+  <meta name="theme-color" content="#0b0f17" />
+  <link rel="icon" type="image/svg+xml" href="/copio.svg" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <style>
+    /* ==========================================================================
+       1. SANDBOX SHELL & TOKENS (Outer Host Demo Frame)
+       ========================================================================== */
+    :root {
+      --sandbox-bg: #080b10;
+      --sandbox-surface: #111621;
+      --sandbox-surface-elevated: #192130;
+      --sandbox-border: #243044;
+      --sandbox-text: #f1f5f9;
+      --sandbox-text-muted: #94a3b8;
+      --sandbox-accent: #38bdf8;
+      --sandbox-accent-soft: rgba(56, 189, 248, 0.14);
+      --sandbox-success: #22c55e;
+      --sandbox-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --sandbox-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--sandbox-bg);
+      color: var(--sandbox-text);
+      font-family: var(--sandbox-font);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .sandbox-layout {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top Control Bar */
+    .sandbox-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--sandbox-surface);
+      border-bottom: 1px solid var(--sandbox-border);
+      z-index: 20;
+    }
+
+    .sandbox-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sandbox-brand-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .sandbox-brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .sandbox-brand-tag {
+      font-size: 11px;
+      font-family: var(--sandbox-mono);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--sandbox-accent-soft);
+      color: var(--sandbox-accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .sandbox-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .control-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--sandbox-text-muted);
+      margin-right: 2px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--sandbox-bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--sandbox-border);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--sandbox-text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 140ms ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--sandbox-text);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--sandbox-surface-elevated);
+      color: var(--sandbox-accent);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      font-weight: 600;
+    }
+
+    /* Main Workspace Area */
+    .sandbox-workspace {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.06), transparent 60%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px, 24px 24px;
+    }
+
+    .sandbox-stage-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: auto;
+      position: relative;
+    }
+
+    /* Host Mount Code Preview Bar */
+    .host-mount-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(17, 22, 33, 0.85);
+      border: 1px solid var(--sandbox-border);
+      font-family: var(--sandbox-mono);
+      font-size: 11px;
+      color: #cbd5e1;
+      max-width: 100%;
+      backdrop-filter: blur(8px);
+    }
+
+    .host-mount-code {
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .host-mount-code .tag { color: #38bdf8; }
+    .host-mount-code .attr { color: #a5b4fc; }
+    .host-mount-code .val { color: #86efac; }
+
+    .host-dims-pill {
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--sandbox-text-muted);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       2. HOST CONTAINER FRAME (<copio-scanner> Mount Boundary)
+       Strictly uses CSS Container Queries (`container-type: size`)
+       ========================================================================== */
+    .host-container-frame {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: 14px;
+      border: 1px solid var(--sandbox-border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      overflow: hidden;
+      transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      background: #0b0f17;
+    }
+
+    .host-container-frame[data-container="modal"] {
+      width: 360px;
+      height: 640px;
+    }
+
+    .host-container-frame[data-container="drawer"] {
+      width: 480px;
+      height: 800px;
+      max-height: calc(100% - 48px);
+    }
+
+    .host-container-frame[data-container="inline"] {
+      width: 440px;
+      height: 520px;
+      max-width: 100%;
+      max-height: calc(100% - 48px);
+    }
+
+    .host-container-frame[data-container="full"] {
+      width: 100%;
+      height: 100%;
+      max-width: 1160px;
+      max-height: calc(100% - 48px);
+    }
+
+    .accent-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: var(--sandbox-bg);
+      border: 1px solid var(--sandbox-border);
+      font-size: 11px;
+      color: var(--sandbox-text-muted);
+      cursor: pointer;
+    }
+
+    .accent-picker-wrap input[type="color"] {
+      appearance: none;
+      -webkit-appearance: none;
+      border: none;
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .accent-picker-wrap input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .accent-picker-wrap input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+    }
+
+    .snippet-box {
+      background: var(--sandbox-bg);
+      border: 1px solid var(--sandbox-border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .snippet-pre {
+      margin: 0;
+      padding: 8px 10px;
+      font-family: var(--sandbox-mono);
+      font-size: 10px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-height: 170px;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .sandbox-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 18px;
+      background: var(--sandbox-surface);
+      border-top: 1px solid var(--sandbox-border);
+      font-size: 12px;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .framework-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .framework-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--sandbox-bg);
+      border: 1px solid var(--sandbox-border);
+      color: var(--sandbox-text);
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 500;
+      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+    }
+
+    .framework-pill:hover {
+      border-color: var(--sandbox-accent);
+      color: var(--sandbox-accent);
+      background: var(--sandbox-surface-elevated);
+    }
+
+    .framework-pill-badge {
+      font-size: 10px;
+      font-family: var(--sandbox-mono);
+      color: var(--sandbox-accent);
+    }
+
+    .host-container-frame copio-scanner {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+    }
+
+    /* ==========================================================================
+       3. RIGHT SLIDE-OUT EVENT & TOKEN INSPECTOR DRAWER
+       ========================================================================== */
+    .inspector-drawer {
+      width: 350px;
+      background: var(--sandbox-surface);
+      border-left: 1px solid var(--sandbox-border);
+      display: flex;
+      flex-direction: column;
+      z-index: 15;
+      transition: margin-right 220ms ease;
+    }
+
+    .inspector-drawer.collapsed {
+      margin-right: -350px;
+    }
+
+    .inspector-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--sandbox-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .inspector-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--sandbox-text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inspector-section {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--sandbox-border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .inspector-log-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-family: var(--sandbox-mono);
+      font-size: 11px;
+    }
+
+    .event-card {
+      background: var(--sandbox-bg);
+      border: 1px solid var(--sandbox-border);
+      border-left: 3px solid var(--sandbox-accent);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .event-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      color: var(--sandbox-accent);
+      font-weight: 700;
+    }
+
+    .event-card-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cbd5e1;
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .token-pill-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-family: var(--sandbox-mono);
+      font-size: 10px;
+    }
+
+    .token-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      background: var(--sandbox-bg);
+      border: 1px solid var(--sandbox-border);
+      border-radius: 4px;
+      color: #cbd5e1;
+    }
+
+    .token-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       4. PHONE-TO-DESKTOP HANDOFF DEMO (CPO-093)
+       ========================================================================== */
+    .handoff-stage-container {
+      display: none;
+      width: 100%;
+      height: 100%;
+      max-width: 1160px;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .handoff-stage-container.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .handoff-stage-inner {
+      width: 100%;
+      max-width: 880px;
+      transition: all 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .handoff-stage-container.handoff-split-active .handoff-stage-inner {
+      max-width: 1140px;
+      display: grid;
+      grid-template-columns: minmax(420px, 1fr) 380px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .handoff-stage-container.handoff-split-active .handoff-stage-inner {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+    }
+
+    /* Desktop SaaS Mock Card */
+    .saas-mock-card {
+      background: var(--sandbox-surface);
+      border: 1px solid var(--sandbox-border);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .saas-mock-header {
+      padding: 18px 24px 16px;
+      border-bottom: 1px solid var(--sandbox-border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, transparent 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .saas-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .saas-app-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #38bdf8;
+    }
+
+    .saas-app-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .saas-card-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--sandbox-text);
+      letter-spacing: -0.01em;
+    }
+
+    .saas-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--sandbox-text-muted);
+      margin-top: 2px;
+    }
+
+    .saas-meta-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .saas-meta-tag strong {
+      color: #cbd5e1;
+    }
+
+    .saas-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.14);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .saas-status-pill.verified {
+      background: rgba(34, 197, 94, 0.14);
+      color: #22c55e;
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .saas-simulate-btn {
+      appearance: none;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16) 0%, rgba(37, 99, 235, 0.16) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 160ms ease;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .saas-simulate-btn:hover {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25) 0%, rgba(37, 99, 235, 0.25) 100%);
+      border-color: #38bdf8;
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    .saas-simulate-btn[aria-pressed="true"] {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    .saas-simulate-pill {
+      font-size: 10px;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .saas-mock-body {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .saas-dropzone-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--sandbox-text-muted);
+    }
+
+    .saas-handoff-host-wrap {
+      border: 1px solid var(--sandbox-border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0b0f17;
+      min-height: 480px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .saas-handoff-host-wrap copio-handoff {
+      width: 100%;
+      height: 100%;
+      min-height: 480px;
+      flex: 1;
+    }
+
+    /* Verified Attachment Banner */
+    .saas-verified-card {
+      display: none;
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .saas-verified-card.visible {
+      display: flex;
+    }
+
+    .saas-verified-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .saas-verified-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid #22c55e;
+      color: #22c55e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .saas-verified-text-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f1f5f9;
+      margin-bottom: 2px;
+    }
+
+    .saas-verified-text-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      font-family: var(--sandbox-mono);
+    }
+
+    .saas-verified-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Simulated Mobile Phone Mockup */
+    .simulated-phone-pane {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 380px;
+    }
+
+    .handoff-stage-container.handoff-split-active .simulated-phone-pane {
+      display: flex;
+    }
+
+    .simulated-phone-device {
+      width: 360px;
+      height: 700px;
+      background: #0b0f17;
+      border: 10px solid #1e293b;
+      border-radius: 46px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .phone-island-notch {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100px;
+      height: 24px;
+      background: #000;
+      border-radius: 16px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+    }
+
+    .phone-camera-lens {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .phone-status-bar {
+      height: 38px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      z-index: 30;
+      flex-shrink: 0;
+      background: rgba(11, 15, 23, 0.8);
+      backdrop-filter: blur(8px);
+    }
+
+    .phone-status-time {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .phone-status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .phone-browser-bar {
+      padding: 6px 12px;
+      background: #131b26;
+      border-bottom: 1px solid var(--sandbox-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .phone-browser-url {
+      font-size: 11px;
+      font-family: var(--sandbox-mono);
+      color: #94a3b8;
+      background: #0b0f17;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .phone-quick-sample-btn {
+      appearance: none;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 140ms ease;
+    }
+
+    .phone-quick-sample-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+      color: #fff;
+    }
+
+    .phone-scanner-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-scanner-viewport copio-scanner {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+    }
+
+    .phone-home-indicator {
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #0b0f17;
+    }
+
+    .phone-home-bar {
+      width: 110px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    /* Fullscreen Mobile Handoff Container (Dynamic Viewport Height + Safe Area) */
+    .mobile-handoff-standalone {
+      display: none;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-height: var(--mobile-handoff-vh, 100dvh);
+      z-index: 9999;
+      background: #0b0f17;
+      overflow: hidden;
+    }
+
+    .mobile-handoff-standalone copio-scanner {
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .sandbox-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sandbox-mobile-quick-actions {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .host-mount-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       5. RESPONSIVE MOBILE POLISH (CPO-103: 360px–900px Viewports)
+       ========================================================================== */
+    @media (max-width: 900px) {
+      html, body {
+        height: auto;
+        min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+
+      .sandbox-layout {
+        height: auto;
+        min-height: 100dvh;
+      }
+
+      .sandbox-topbar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 12px;
+        gap: 10px;
+      }
+
+      .sandbox-brand-row {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .sandbox-brand {
+        min-width: 0;
+        gap: 8px;
+      }
+
+      .sandbox-brand-logo {
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+        flex-shrink: 0;
+      }
+
+      .sandbox-brand-title {
+        font-size: 13.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sandbox-brand-tag {
+        display: none;
+      }
+
+      .sandbox-mobile-quick-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .sandbox-mobile-quick-actions .seg-btn {
+        min-height: 34px;
+        padding: 5px 9px;
+        font-size: 12px;
+        border: 1px solid var(--sandbox-border);
+      }
+
+      .mobile-controls-toggle[aria-expanded="true"] {
+        background: var(--sandbox-surface-elevated);
+        color: var(--sandbox-accent);
+        border-color: rgba(56, 189, 248, 0.4);
+      }
+
+      .sandbox-controls {
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        width: 100%;
+        padding-top: 10px;
+        border-top: 1px solid var(--sandbox-border);
+      }
+
+      .sandbox-controls.mobile-open {
+        display: flex;
+      }
+
+      .control-group {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+        width: 100%;
+      }
+
+      .control-group[aria-label="Theme"],
+      .control-group[aria-label="Commercial Licence Key"] {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      .control-group[aria-label="Theme"] .control-label,
+      .control-group[aria-label="Commercial Licence Key"] .control-label {
+        width: 100%;
+      }
+
+      .control-group[aria-label="Theme"] .seg-group {
+        flex: 1 1 auto;
+        width: auto;
+      }
+
+      .accent-picker-wrap {
+        min-height: 36px;
+        padding: 4px 10px;
+      }
+
+      #sandbox-license-input {
+        flex: 1 1 160px;
+        width: auto !important;
+        min-width: 0;
+        min-height: 36px;
+      }
+
+      .seg-group {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        max-width: 100%;
+        gap: 4px;
+      }
+
+      .seg-group .seg-btn {
+        flex: 1 1 auto;
+        min-height: 36px;
+        padding: 6px 10px;
+        justify-content: center;
+        white-space: normal;
+        text-align: center;
+      }
+
+      #toggle-inspector-btn,
+      .sandbox-controls > a.seg-btn {
+        display: none;
+      }
+
+      .sandbox-workspace {
+        flex-direction: column;
+        overflow: visible;
+      }
+
+      .sandbox-stage-center {
+        width: 100%;
+        padding: 12px;
+        overflow: visible;
+        justify-content: flex-start;
+      }
+
+      .host-mount-bar {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 10px;
+      }
+
+      .host-mount-code {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+
+      .host-mount-bar-actions {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+
+      .host-container-frame[data-container="modal"],
+      .host-container-frame[data-container="drawer"],
+      .host-container-frame[data-container="inline"],
+      .host-container-frame[data-container="full"] {
+        width: 100%;
+        max-width: 100%;
+        height: min(620px, 72dvh);
+        min-height: 460px;
+        max-height: none;
+      }
+
+      .inspector-drawer {
+        width: 100%;
+        max-width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--sandbox-border);
+        margin-right: 0 !important;
+        transition: none;
+      }
+
+      .inspector-drawer.collapsed {
+        display: none;
+      }
+
+      .inspector-log-list {
+        max-height: 360px;
+      }
+
+      .token-pill-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .handoff-stage-container {
+        padding: 0;
+        overflow: visible;
+        height: auto;
+      }
+
+      .handoff-stage-container.handoff-split-active .handoff-stage-inner {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      .saas-mock-header {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px 16px;
+        gap: 12px;
+      }
+
+      .saas-simulate-btn {
+        width: 100%;
+        justify-content: center;
+        white-space: normal;
+        text-align: center;
+        min-height: 40px;
+      }
+
+      .saas-mock-body {
+        padding: 14px 16px;
+      }
+
+      .saas-handoff-host-wrap,
+      .saas-handoff-host-wrap copio-handoff {
+        min-height: 380px;
+      }
+
+      .saas-verified-card {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px 14px;
+      }
+
+      .saas-verified-actions {
+        flex-wrap: wrap;
+      }
+
+      .simulated-phone-pane {
+        width: 100%;
+        max-width: 360px;
+      }
+
+      .simulated-phone-device {
+        width: 100%;
+        max-width: 360px;
+        height: min(640px, 78dvh);
+        border-width: 6px;
+        border-radius: 32px;
+      }
+
+      .sandbox-footer {
+        padding: 12px;
+      }
+
+      .framework-links {
+        gap: 6px;
+      }
+
+      .framework-pill {
+        min-height: 34px;
+        padding: 6px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Dedicated Fullscreen Mobile Container for Real Phone Scanning (CPO-093) -->
+  <div id="mobile-handoff-standalone" class="mobile-handoff-standalone">
+    <copio-scanner id="mobile-standalone-scanner" mode="single" aspect="receipt" theme="dark" asset-base="/dist/"></copio-scanner>
+  </div>
+
+  <div class="sandbox-layout">
+    <!-- Top Sandbox Control Bar -->
+    <header class="sandbox-topbar">
+      <div class="sandbox-brand-row">
+        <div class="sandbox-brand">
+          <div class="sandbox-brand-logo">C</div>
+          <div>
+            <div class="sandbox-brand-title">Copio SDK Sandbox</div>
+          </div>
+          <span class="sandbox-brand-tag">&lt;copio-scanner&gt; · @container</span>
+        </div>
+        <div class="sandbox-mobile-quick-actions">
+          <button
+            type="button"
+            class="seg-btn mobile-controls-toggle"
+            id="toggle-controls-btn"
+            aria-expanded="false"
+            aria-controls="sandbox-controls"
+          >
+            Controls
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            id="mobile-toggle-inspector-btn"
+            aria-pressed="false"
+          >
+            Inspector <span id="mobile-event-count-badge" class="sandbox-brand-tag" style="display:inline-flex; margin-left:2px;">0</span>
+          </button>
+          <a href="/docs/" class="seg-btn" style="text-decoration: none; color: var(--sandbox-accent);">
+            Docs ↗
+          </a>
+        </div>
+      </div>
+
+      <div class="sandbox-controls" id="sandbox-controls">
+        <!-- Container Footprint Switcher -->
+        <div class="control-group" role="group" aria-label="Container Size">
+          <span class="control-label">Container</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-container-btn="modal" aria-pressed="true">
+              360×640 Modal
+            </button>
+            <button type="button" class="seg-btn" data-container-btn="drawer" aria-pressed="false">
+              480×800 Sidebar
+            </button>
+            <button type="button" class="seg-btn" data-container-btn="inline" aria-pressed="false">
+              Inline Card
+            </button>
+            <button type="button" class="seg-btn" data-container-btn="full" aria-pressed="false">
+              100% Full View
+            </button>
+          </div>
+        </div>
+
+        <!-- Commercial Scenario Switcher -->
+        <div class="control-group" role="group" aria-label="Commercial Scenario">
+          <span class="control-label">Scenario</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-scenario-btn="receipt" aria-pressed="true">
+              1. Single Receipt
+            </button>
+            <button type="button" class="seg-btn" data-scenario-btn="card" aria-pressed="false">
+              2. ID Card (Front/Back)
+            </button>
+            <button type="button" class="seg-btn" data-scenario-btn="invoice" aria-pressed="false">
+              3. Batch Invoice (3p)
+            </button>
+            <button type="button" class="seg-btn" data-scenario-btn="handoff" aria-pressed="false">
+              4. 📱→💻 Phone Handoff
+            </button>
+          </div>
+        </div>
+
+        <!-- Auto Edge Detection Feature Toggle -->
+        <div class="control-group" role="group" aria-label="Auto Edge Detection">
+          <span class="control-label">Auto Edge</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-edge-toggle="on" aria-pressed="true" title="Enable live ML Neural document edge tracking">
+              On
+            </button>
+            <button type="button" class="seg-btn" data-edge-toggle="off" aria-pressed="false" title="Disable live edge detection">
+              Off
+            </button>
+          </div>
+        </div>
+
+        <!-- Theme Switcher -->
+        <div class="control-group" role="group" aria-label="Theme">
+          <span class="control-label">Theme</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-theme-btn="dark" aria-pressed="true">Dark</button>
+            <button type="button" class="seg-btn" data-theme-btn="light" aria-pressed="false">Light</button>
+            <button type="button" class="seg-btn" data-theme-btn="brand" aria-pressed="false">Emerald</button>
+          </div>
+          <label class="accent-picker-wrap" title="Customize --copio-color-primary CSS token">
+            <input type="color" id="custom-accent-input" value="#38bdf8" aria-label="Custom primary accent color" />
+            <span>Accent</span>
+          </label>
+        </div>
+
+        <!-- Licence Key Tester -->
+        <div class="control-group" role="group" aria-label="Commercial Licence Key">
+          <span class="control-label">Licence</span>
+          <input
+            type="password"
+            id="sandbox-license-input"
+            placeholder="Paste copio_lic_v1..."
+            aria-label="Commercial licence key"
+            style="width:140px;padding:4px 8px;border-radius:6px;border:1px solid var(--sandbox-border);background:var(--sandbox-bg);color:var(--sandbox-text);font-size:11px;font-family:monospace;"
+          />
+          <span id="sandbox-license-status" class="sandbox-brand-tag" style="font-size:10px;">Community</span>
+        </div>
+
+        <!-- Inspector Toggle -->
+        <button type="button" class="seg-btn" id="toggle-inspector-btn" aria-pressed="true" style="border: 1px solid var(--sandbox-border);">
+          Inspector <span id="event-count-badge" class="sandbox-brand-tag" style="margin-left:4px;">0</span>
+        </button>
+
+        <!-- Docs Site Link -->
+        <a href="/docs/" class="seg-btn" style="border: 1px solid var(--sandbox-border); text-decoration: none; color: var(--sandbox-accent);">
+          Docs ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Interactive Workspace -->
+    <div class="sandbox-workspace">
+      <div class="sandbox-stage-center">
+        <!-- Host Mount Code Preview Bar -->
+        <div class="host-mount-bar">
+          <div class="host-mount-code" id="mount-code-preview">
+            <span class="tag">&lt;copio-scanner</span>
+            <span class="attr">mode=</span><span class="val">"single"</span>
+            <span class="attr">aspect=</span><span class="val">"receipt"</span>
+            <span class="attr">theme=</span><span class="val">"dark"</span><span class="tag">&gt;&lt;/copio-scanner&gt;</span>
+          </div>
+          <div class="host-mount-bar-actions">
+            <span class="host-dims-pill" id="active-container-dims">360px × 640px (@container ≤400px)</span>
+            <button type="button" class="seg-btn" id="btn-load-sample" style="font-size:11px; padding:3px 8px; border:1px solid var(--sandbox-border);" title="Load a generated sample document into the scanner workbench">
+              ✨ Sample
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================================================================
+             THE HOST CONTAINER FRAME (<copio-scanner> Live Custom Element)
+             ================================================================== -->
+        <div
+          id="host-container-frame"
+          class="host-container-frame"
+          data-container="modal"
+        >
+          <copio-scanner
+            id="live-scanner"
+            mode="single"
+            aspect="receipt"
+            theme="dark"
+            handoff="false"
+            asset-base="/dist/"
+          ></copio-scanner>
+        </div>
+
+        <!-- ==================================================================
+             PHONE-TO-DESKTOP HANDOFF STAGE (CPO-093)
+             ================================================================== -->
+        <div id="handoff-stage-container" class="handoff-stage-container">
+          <div class="handoff-stage-inner" id="handoff-stage-inner">
+            <!-- Left Pane: Desktop SaaS Mock Card -->
+            <div class="saas-mock-card" id="saas-mock-card">
+              <div class="saas-mock-header">
+                <div class="saas-header-left">
+                  <div class="saas-app-badge">
+                    <span class="dot"></span>
+                    <span>EXPENSE REPORT #1042</span>
+                  </div>
+                  <h2 class="saas-card-title">Attach Scanned Document</h2>
+                  <div class="saas-meta-row">
+                    <span id="saas-sample-meta" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <span class="saas-meta-tag">Vendor: <strong>Nordic Coffee Roasters</strong></span>
+                      <span style="color:var(--sandbox-border);">•</span>
+                      <span class="saas-meta-tag">Amount: <strong>$45.08 USD</strong></span>
+                      <span style="color:var(--sandbox-border);">•</span>
+                    </span>
+                    <span class="saas-status-pill" id="saas-status-pill">
+                      ⏳ Waiting for Document
+                    </span>
+                  </div>
+                </div>
+                <div class="saas-header-right">
+                  <button
+                    type="button"
+                    class="saas-simulate-btn"
+                    id="btn-toggle-split-view"
+                    aria-pressed="false"
+                    title="Open simulated mobile scanner side-by-side in browser"
+                  >
+                    <span>📱 Simulate Phone in Split View</span>
+                    <span class="saas-simulate-pill">1-Click</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="saas-mock-body">
+                <div class="saas-dropzone-label">
+                  Attach via Mobile Camera QR or Fallback Upload
+                </div>
+
+                <div class="saas-handoff-host-wrap" id="saas-handoff-host-wrap">
+                  <copio-handoff
+                    id="live-handoff"
+                    mode="single"
+                    aspect="receipt"
+                    theme="dark"
+                    transport="peer"
+                  ></copio-handoff>
+                </div>
+
+                <!-- Verified Attachment Banner -->
+                <div class="saas-verified-card" id="saas-verified-card">
+                  <div class="saas-verified-info">
+                    <div class="saas-verified-icon">✓</div>
+                    <div>
+                      <div class="saas-verified-text-title" id="saas-verified-title">Document Attached</div>
+                      <div class="saas-verified-text-sub" id="saas-verified-sub">1 page · E2EE WebRTC transfer</div>
+                    </div>
+                  </div>
+                  <div class="saas-verified-actions">
+                    <button type="button" class="seg-btn" id="btn-download-searchable-pdf" style="font-size:11px; padding:6px 12px; background:#0284c7; color:#fff;">
+                      📄 Download Searchable PDF
+                    </button>
+                    <button type="button" class="seg-btn" id="btn-reset-handoff-demo" style="font-size:11px; padding:6px 10px; border:1px solid var(--sandbox-border);">
+                      Attach Another
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Pane: Simulated Mobile Phone Mockup -->
+            <div class="simulated-phone-pane" id="simulated-phone-pane">
+              <div class="simulated-phone-device">
+                <div class="phone-island-notch">
+                  <div class="phone-camera-lens"></div>
+                </div>
+
+                <div class="phone-status-bar">
+                  <span class="phone-status-time">9:41</span>
+                  <div class="phone-status-icons">
+                    <span>5G</span>
+                    <span>100%</span>
+                  </div>
+                </div>
+
+                <div class="phone-browser-bar">
+                  <div class="phone-browser-url">
+                    <span>🔒</span>
+                    <span id="simulated-phone-url">copio.dev/scan</span>
+                  </div>
+                  <button type="button" class="phone-quick-sample-btn" id="btn-phone-sample" title="Feed realistic receipt into mobile phone scanner">
+                    ✨ Sample
+                  </button>
+                </div>
+
+                <div class="phone-scanner-viewport">
+                  <copio-scanner
+                    id="simulated-scanner"
+                    mode="single"
+                    aspect="receipt"
+                    theme="dark"
+                    handoff="false"
+                    asset-base="/dist/"
+                  ></copio-scanner>
+                </div>
+
+                <div class="phone-home-indicator">
+                  <div class="phone-home-bar"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Slide-Out Event & CSS Token Inspector Drawer -->
+      <aside class="inspector-drawer" id="inspector-drawer" aria-label="SDK Event & Token Inspector">
+        <div class="inspector-header">
+          <div class="inspector-title">
+            <span>⚡ SDK Event &amp; Token Inspector</span>
+          </div>
+          <button type="button" class="seg-btn" id="clear-events-btn" style="font-size:11px; padding:2px 6px;">Clear</button>
+        </div>
+
+        <div class="inspector-section">
+          <div class="control-label">Active Storage Backend</div>
+          <div class="token-pill-grid">
+            <div class="token-pill" id="storage-status-pill">
+              <span class="token-swatch" id="storage-status-swatch" style="background:#22c55e"></span>
+              <span id="storage-status-text">OPFS (Detecting...)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-section">
+          <div class="control-label">Active CSS Custom Properties &amp; ::part()</div>
+          <div class="token-pill-grid" id="token-inspector-grid">
+            <div class="token-pill"><span class="token-swatch" id="swatch-bg" style="background:#0b0f17"></span>--copio-color-bg</div>
+            <div class="token-pill"><span class="token-swatch" id="swatch-surface" style="background:#131b26"></span>--copio-color-surface</div>
+            <div class="token-pill"><span class="token-swatch" id="swatch-primary" style="background:#38bdf8"></span>--copio-color-primary</div>
+            <div class="token-pill"><span class="token-swatch" id="swatch-success" style="background:#22c55e"></span>--copio-color-success</div>
+          </div>
+          <div style="font-size:10px; color:var(--sandbox-text-muted); font-family:var(--sandbox-mono);">
+            Shadow Parts: <code>::part(header)</code>, <code>::part(viewfinder)</code>, <code>::part(shutter-dock)</code>, <code>::part(workbench)</code>, <code>::part(toolbar)</code>
+          </div>
+        </div>
+
+        <div class="inspector-section">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div class="control-label">Live Code Snippet</div>
+            <button type="button" class="seg-btn" id="btn-copy-snippet" style="font-size:10.5px; padding:2px 7px; border:1px solid var(--sandbox-border);">Copy</button>
+          </div>
+          <div class="snippet-box">
+            <pre class="snippet-pre" id="dynamic-code-snippet"></pre>
+          </div>
+        </div>
+
+        <div class="inspector-header" style="border-top:none;">
+          <div class="inspector-title">Dispatched CustomEvents</div>
+        </div>
+        <div class="inspector-log-list" id="event-log-list">
+          <div style="color:var(--sandbox-text-muted); font-size:11px;">
+            Interact with the scanner or click <strong>✓ Use Photo / Complete Scan</strong> to inspect the unified <code>copio:scan-complete</code> payload.
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Framework Sandbox Bar (CPO-085 / CPO-064) -->
+    <footer class="sandbox-footer" aria-label="Try it in your framework">
+      <div class="framework-links" id="framework-sandbox-links">
+        <span class="control-label" style="margin-right:4px;">⚡ Try it in your framework</span>
+        <a
+          class="framework-pill"
+          href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vanilla"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-framework-link="vanilla"
+        >
+          <span>Vanilla JS</span>
+          <span class="framework-pill-badge">StackBlitz ↗</span>
+        </a>
+        <a
+          class="framework-pill"
+          href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/react"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-framework-link="react"
+        >
+          <span>React 19</span>
+          <span class="framework-pill-badge">StackBlitz ↗</span>
+        </a>
+        <a
+          class="framework-pill"
+          href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vue"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-framework-link="vue"
+        >
+          <span>Vue 3</span>
+          <span class="framework-pill-badge">StackBlitz ↗</span>
+        </a>
+        <a
+          class="framework-pill"
+          href="https://stackblitz.com/github/edwilliams/copio/tree/master/examples/angular"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-framework-link="angular"
+        >
+          <span>Angular 19</span>
+          <span class="framework-pill-badge">StackBlitz ↗</span>
+        </a>
+        <a
+          class="framework-pill"
+          href="https://codespaces.new/edwilliams/copio"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-framework-link="codespaces"
+        >
+          <span>GitHub Codespaces</span>
+          <span class="framework-pill-badge">Open ↗</span>
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { COPIO_EVENTS } from '/dist/scanner.js';
+    import { registerService, LicenseManager } from '/dist/core.js';
+    import { setAssetBase } from '/dist/index.js';
+    import { ScanicWasmEdgeAdapter } from '/dist/adapters/edge/scanic-wasm-adapter.js';
+    import * as ocrService from '/dist/ocr.js';
+    import * as exportService from '/dist/export.js';
+    import '/dist/handoff.js';
+
+    setAssetBase('/dist/');
+
+    // Check if loaded on mobile phone scanning QR code (CPO-093)
+    function syncMobileViewportHeight() {
+      const mobileContainer = document.getElementById('mobile-handoff-standalone');
+      if (!mobileContainer) return;
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      if (vh > 0) {
+        mobileContainer.style.setProperty('--mobile-handoff-vh', `${vh}px`);
+        mobileContainer.style.height = `${vh}px`;
+      }
+    }
+
+    function checkMobileHandoffMode() {
+      const isMobileHandoff = /(?:copio-)?handoff=/.test(window.location.hash);
+      const mobileContainer = document.getElementById('mobile-handoff-standalone');
+      const sandboxLayout = document.querySelector('.sandbox-layout');
+      const mobileScanner = document.getElementById('mobile-standalone-scanner');
+
+      if (isMobileHandoff) {
+        if (sandboxLayout) sandboxLayout.style.display = 'none';
+        if (mobileContainer) {
+          mobileContainer.style.display = 'flex';
+          syncMobileViewportHeight();
+        }
+        if (mobileScanner && !mobileScanner.hasAttribute('handoff')) {
+          mobileScanner.setAttribute('handoff', window.location.hash);
+        }
+        return true;
+      } else {
+        if (sandboxLayout) sandboxLayout.style.display = '';
+        if (mobileContainer) mobileContainer.style.display = 'none';
+        return false;
+      }
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncMobileViewportHeight);
+    }
+    window.addEventListener('resize', syncMobileViewportHeight);
+    window.addEventListener('hashchange', checkMobileHandoffMode);
+    const isInitialMobileHandoff = checkMobileHandoffMode();
+
+    // Register edge detection (ML Neural), OCR & PDF/Export ports so auto edge detection, workbench OCR, and exports work out-of-the-box
+    const edgeAdapter = new ScanicWasmEdgeAdapter({ detector: 'ml' });
+    registerService('edge', edgeAdapter);
+    edgeAdapter.preloadMl().catch((err) => {
+      console.warn('[CopioSandbox] ML edge detector preload warning:', err);
+    });
+    registerService('ocr', ocrService);
+    registerService('pdf', exportService);
+    registerService('export', exportService);
+
+    // Wire optional commercial licence key input in sandbox controls (persisted in sessionStorage only)
+    const licenseInput = document.getElementById('sandbox-license-input');
+    const licenseStatus = document.getElementById('sandbox-license-status');
+    const applySandboxLicense = async (rawKey) => {
+      const key = (rawKey || '').trim();
+      try {
+        if (key) sessionStorage.setItem('copio_sandbox_license', key);
+        else sessionStorage.removeItem('copio_sandbox_license');
+      } catch {}
+      const info = await LicenseManager.setLicenseKey(key);
+      if (licenseStatus) {
+        if (info?.valid) {
+          licenseStatus.textContent = info.tier.toUpperCase();
+          licenseStatus.style.color = '#22c55e';
+        } else if (key) {
+          licenseStatus.textContent = info?.code === 'expired' ? 'Expired' : 'Invalid';
+          licenseStatus.style.color = '#f87171';
+        } else {
+          licenseStatus.textContent = 'Community';
+          licenseStatus.style.color = '';
+        }
+      }
+    };
+    if (licenseInput) {
+      let savedKey = '';
+      try { savedKey = sessionStorage.getItem('copio_sandbox_license') || ''; } catch {}
+      if (savedKey) {
+        licenseInput.value = savedKey;
+        applySandboxLicense(savedKey);
+      }
+      licenseInput.addEventListener('input', (e) => applySandboxLicense(e.target.value));
+    }
+
+    // Unregister any legacy PWA service workers so copio.dev always serves fresh SDK assets
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const reg of registrations) {
+          reg.unregister();
+        }
+      }).catch(() => {});
+    }
+
+    const SCENARIOS = {
+      receipt: {
+        id: 'receipt',
+        title: 'Expense Receipt Capture',
+        mode: 'single',
+        aspect: 'receipt',
+        maxPages: 1,
+      },
+      card: {
+        id: 'card',
+        title: 'ID Card Verification (Front & Back)',
+        mode: 'single',
+        aspect: 'card',
+        maxPages: 2,
+      },
+      invoice: {
+        id: 'invoice',
+        title: 'Multi-Page Vendor Invoice',
+        mode: 'batch',
+        aspect: 'a4',
+        maxPages: 0,
+      },
+      handoff: {
+        id: 'handoff',
+        title: '📱→💻 Phone-to-Desktop Handoff',
+        mode: 'single',
+        aspect: 'receipt',
+        maxPages: 1,
+      },
+    };
+
+    const THEME_SWATCHES = {
+      dark: { bg: '#0b0f17', surface: '#131b26', primary: '#38bdf8', success: '#22c55e' },
+      light: { bg: '#f8fafc', surface: '#ffffff', primary: '#0284c7', success: '#16a34a' },
+      brand: { bg: '#0f111a', surface: '#181b28', primary: '#10b981', success: '#10b981' },
+    };
+
+    const documentCache = new Map();
+
+    function generateDocumentDataUrl(kind) {
+      if (documentCache.has(kind)) return documentCache.get(kind);
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      if (kind === 'receipt') {
+        canvas.width = 480;
+        canvas.height = 880;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#fdfefc';
+        ctx.fillRect(36, 28, 408, 824);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 24px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('NORDIC COFFEE ROASTERS', 240, 82);
+
+        ctx.font = '14px monospace';
+        ctx.fillStyle = '#475569';
+        ctx.fillText('412 Market St · San Francisco, CA', 240, 108);
+        ctx.fillText('Tel: (415) 555-0194 · Reg #04', 240, 128);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(64, 150);
+        ctx.lineTo(416, 150);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '15px monospace';
+        const items = [
+          ['1x Cortado Oat Milk', '$5.25'],
+          ['2x Cardamom Kouign-Amann', '$11.50'],
+          ['1x Whole Bean Ethiopia 250g', '$21.00'],
+          ['1x Sparkling Mineral Water', '$3.75'],
+        ];
+        let y = 190;
+        for (const [name, price] of items) {
+          ctx.textAlign = 'left';
+          ctx.fillText(name, 64, y);
+          ctx.textAlign = 'right';
+          ctx.fillText(price, 416, y);
+          y += 38;
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(64, y + 10);
+        ctx.lineTo(416, y + 10);
+        ctx.stroke();
+
+        y += 45;
+        ctx.font = '15px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('Subtotal', 64, y);
+        ctx.textAlign = 'right';
+        ctx.fillText('$41.50', 416, y);
+
+        y += 30;
+        ctx.textAlign = 'left';
+        ctx.fillText('CA Sales Tax (8.625%)', 64, y);
+        ctx.textAlign = 'right';
+        ctx.fillText('$3.58', 416, y);
+
+        y += 44;
+        ctx.font = 'bold 22px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('TOTAL PAID', 64, y);
+        ctx.textAlign = 'right';
+        ctx.fillText('$45.08', 416, y);
+
+        y += 55;
+        ctx.font = '13px monospace';
+        ctx.fillStyle = '#334155';
+        ctx.textAlign = 'left';
+        ctx.fillText('VISA CONTACTLESS **** 4821', 64, y);
+        ctx.fillText('AUTH CODE: 89412C · AID: A0000000031010', 64, y + 24);
+        ctx.fillText('DATE: 2026-04-12 09:42:18 PST', 64, y + 48);
+
+        y += 105;
+        ctx.fillStyle = '#0f172a';
+        for (let x = 84; x < 396; x += (x % 3 === 0 ? 6 : 4)) {
+          ctx.fillRect(x, y, x % 2 === 0 ? 3 : 1.5, 54);
+        }
+        ctx.textAlign = 'center';
+        ctx.font = '12px monospace';
+        ctx.fillText('RCP-2026-0412-88419', 240, y + 74);
+      } else if (kind === 'card-front' || kind === 'card-back') {
+        canvas.width = 680;
+        canvas.height = 440;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = kind === 'card-front' ? '#f0f9ff' : '#f8fafc';
+        ctx.beginPath();
+        ctx.roundRect(36, 32, 608, 376, 20);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#bae6fd';
+        ctx.stroke();
+
+        if (kind === 'card-front') {
+          ctx.fillStyle = '#0369a1';
+          ctx.beginPath();
+          ctx.roundRect(36, 32, 608, 68, [20, 20, 0, 0]);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText('REPUBLIC OF CASCADIA · DRIVER LICENSE', 64, 74);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(64, 128, 150, 190);
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.arc(139, 195, 36, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(139, 295, 58, Math.PI, 0);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 18px monospace';
+          ctx.fillText('DL NO: C948-2041-8839', 242, 152);
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText('MORGAN, ELENA CLAIRE', 242, 190);
+
+          ctx.font = '15px sans-serif';
+          ctx.fillStyle = '#334155';
+          ctx.fillText('742 EVERGREEN TERRACE, APT 4B', 242, 222);
+          ctx.fillText('PORTLAND, OR 97205', 242, 244);
+
+          ctx.font = 'bold 14px monospace';
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText('DOB: 1991-08-19    EXP: 2030-08-19', 242, 286);
+          ctx.fillText('CLASS: C           ISS: 2025-08-19', 242, 312);
+          ctx.fillText('SEX: F   HGT: 5\'-07"   EYES: BLU', 242, 338);
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(36, 68, 608, 56);
+
+          ctx.fillStyle = '#0f172a';
+          for (let y = 152; y < 224; y += 6) {
+            for (let x = 68; x < 612; x += 12) {
+              if ((x + y) % 18 !== 0) {
+                ctx.fillRect(x, y, 8, 4);
+              }
+            }
+          }
+
+          ctx.font = '14px monospace';
+          ctx.fillStyle = '#1e293b';
+          ctx.fillText('ENDORSEMENTS: NONE · RESTRICTIONS: CORRECTIVE LENSES', 68, 264);
+          ctx.fillText('DD: 009481029481029481024 · ORGAN DONOR: YES', 68, 290);
+
+          ctx.font = 'bold 17px monospace';
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText('IDUSA94820418839<<<<<<<<<<<<<<', 68, 342);
+          ctx.fillText('9108194F3008198USA<<<<<<<<<<<6', 68, 366);
+          ctx.fillText('MORGAN<<ELENA<CLAIRE<<<<<<<<<<', 68, 390);
+        }
+      } else {
+        const pageNum = Number(kind.split('-')[1] || 1);
+        canvas.width = 560;
+        canvas.height = 780;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(34, 28, 492, 724);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText('ACME INDUSTRIAL LOGISTICS INC.', 64, 78);
+
+        ctx.fillStyle = '#0284c7';
+        ctx.font = 'bold 15px monospace';
+        ctx.fillText(`COMMERCIAL INVOICE #INV-2026-0892 · PAGE ${pageNum} OF 3`, 64, 108);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(64, 126);
+        ctx.lineTo(496, 126);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('BILL TO: Horizon Manufacturing Corp · 880 Harbor Blvd', 64, 156);
+        ctx.fillText('TERMS: Net 30 Days · PO NUMBER: PO-99412-B', 64, 178);
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(64, 204, 432, 32);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText('SKU / DESCRIPTION                     QTY     AMOUNT', 76, 225);
+
+        const rowsByPage = {
+          1: [
+            ['CNC-4401  Precision Linear Rail 1200mm', '12', '$2,880.00'],
+            ['SRV-8820  Brushless Servo Motor 750W', '6', '$3,240.00'],
+            ['PLC-1040  Safety Relay Controller Mod', '4', '$1,680.00'],
+            ['CAB-0092  Shielded Encoder Harness 5m', '18', '$990.00'],
+          ],
+          2: [
+            ['PNU-3102  High-Speed Solenoid Valve', '24', '$2,160.00'],
+            ['SEN-7741  Photoelectric Proximity Sensor', '30', '$1,950.00'],
+            ['FRM-5002  Anodized Extrusion Frame Kit', '2', '$1,420.00'],
+            ['lbr-0010  Factory Calibration & QA Cert', '1', '$850.00'],
+          ],
+          3: [
+            ['FRT-9001  Insured Freight Pallet Delivery', '1', '$640.00'],
+            ['WAR-3600  3-Year Extended Hardware SLA', '1', '$1,200.00'],
+          ],
+        };
+
+        let y = 268;
+        ctx.font = '13px monospace';
+        for (const [desc, qty, amt] of rowsByPage[pageNum] || rowsByPage[1]) {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(desc, 72, y);
+          ctx.fillText(qty, 378, y);
+          ctx.fillText(amt, 422, y);
+          y += 44;
+        }
+
+        if (pageNum === 3) {
+          ctx.strokeStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.moveTo(64, 460);
+          ctx.lineTo(496, 460);
+          ctx.stroke();
+
+          ctx.font = 'bold 18px monospace';
+          ctx.fillText('GRAND TOTAL DUE (USD):           $17,010.00', 72, 502);
+          ctx.font = '13px monospace';
+          ctx.fillStyle = '#15803d';
+          ctx.fillText('STATUS: APPROVED FOR WIRE SETTLEMENT', 72, 540);
+        }
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px monospace';
+        ctx.fillText(`Page ${pageNum} of 3 · SHA256: 9f86d081884c7d659a2feaa0c55ad015`, 64, 718);
+      }
+
+      const url = canvas.toDataURL('image/png');
+      documentCache.set(kind, url);
+      return url;
+    }
+
+    async function dataUrlToFile(dataUrl, filename) {
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      return new File([blob], filename, { type: 'image/png' });
+    }
+
+    const hostFrame = document.getElementById('host-container-frame');
+    const scanner = document.getElementById('live-scanner');
+    const mountCodePreview = document.getElementById('mount-code-preview');
+    const activeContainerDims = document.getElementById('active-container-dims');
+    const eventLogList = document.getElementById('event-log-list');
+    const eventCountBadge = document.getElementById('event-count-badge');
+    const inspectorDrawer = document.getElementById('inspector-drawer');
+
+    // Phone-to-Desktop Handoff Elements (CPO-093)
+    const handoffStageContainer = document.getElementById('handoff-stage-container');
+    const liveHandoff = document.getElementById('live-handoff');
+    const simulatedScanner = document.getElementById('simulated-scanner');
+    const btnToggleSplitView = document.getElementById('btn-toggle-split-view');
+    const btnPhoneSample = document.getElementById('btn-phone-sample');
+    const btnDownloadPdf = document.getElementById('btn-download-searchable-pdf');
+    const btnResetHandoff = document.getElementById('btn-reset-handoff-demo');
+    const saasSampleMeta = document.getElementById('saas-sample-meta');
+    const saasStatusPill = document.getElementById('saas-status-pill');
+    const saasVerifiedCard = document.getElementById('saas-verified-card');
+    const saasVerifiedTitle = document.getElementById('saas-verified-title');
+    const saasVerifiedSub = document.getElementById('saas-verified-sub');
+    const simulatedPhoneUrl = document.getElementById('simulated-phone-url');
+
+    let splitViewActive = false;
+    let handoffUsedSample = false;
+    let latestPdfBlob = null;
+    let latestPdfPromise = null;
+    let currentContainer = 'modal';
+    let currentScenario = 'receipt';
+    let currentTheme = 'dark';
+    let customAccent = null;
+    let edgeDetectionEnabled = true;
+    let eventCounter = 0;
+    let inspectorOpen = !window.matchMedia('(max-width: 900px)').matches;
+
+    const dynamicCodeSnippet = document.getElementById('dynamic-code-snippet');
+    const customAccentInput = document.getElementById('custom-accent-input');
+    const btnCopySnippet = document.getElementById('btn-copy-snippet');
+
+    const HOST_MODES = {
+      modal: {
+        className: 'copio-modal',
+        css: '.copio-modal {\n  width: 360px;\n  height: 640px;\n  border-radius: 14px;\n  overflow: hidden;\n}',
+        dims: '360px × 640px (@container ≤400px)',
+      },
+      drawer: {
+        className: 'copio-drawer',
+        css: '.copio-drawer {\n  width: 480px;\n  height: 800px;\n  max-height: 100vh;\n}',
+        dims: '480px × 800px (@container 401..767px)',
+      },
+      inline: {
+        className: 'copio-inline-card',
+        css: '.copio-inline-card {\n  width: 440px;\n  height: 520px;\n  border-radius: 12px;\n  overflow: hidden;\n}',
+        dims: '440px × 520px (Inline Card, @container 401..767px)',
+      },
+      full: {
+        className: 'copio-full-view',
+        css: '.copio-full-view {\n  width: 100%;\n  height: 100dvh;\n}',
+        dims: '100% Full View (@container ≥768px)',
+      },
+    };
+
+    function buildCodeSnippet() {
+      const hostCfg = HOST_MODES[currentContainer] || HOST_MODES.modal;
+      const baseSwatches = THEME_SWATCHES[currentTheme] || THEME_SWATCHES.dark;
+      const primaryColor = customAccent || baseSwatches.primary;
+      const tag = currentScenario === 'handoff' ? 'copio-handoff' : 'copio-scanner';
+
+      const cssBlock = [
+        hostCfg.css,
+        `${tag} {`,
+        `  --copio-color-bg: ${baseSwatches.bg};`,
+        `  --copio-color-surface: ${baseSwatches.surface};`,
+        `  --copio-color-primary: ${primaryColor};`,
+        `  --copio-color-success: ${baseSwatches.success};`,
+        `}`,
+      ].join('\n');
+
+      let htmlBlock;
+      if (currentScenario === 'handoff') {
+        htmlBlock = [
+          `<div class="${hostCfg.className}">`,
+          `  <copio-handoff`,
+          `    mode="single"`,
+          `    aspect="receipt"`,
+          `    theme="${currentTheme}"`,
+          `    transport="peer"`,
+          `  ></copio-handoff>`,
+          `</div>`,
+        ].join('\n');
+      } else {
+        const scenarioCfg = SCENARIOS[currentScenario];
+        const attrs = [
+          `    mode="${scenarioCfg.mode}"`,
+          `    aspect="${scenarioCfg.aspect}"`,
+        ];
+        if (scenarioCfg.maxPages > 0) {
+          attrs.push(`    max-pages="${scenarioCfg.maxPages}"`);
+        }
+        attrs.push(`    theme="${currentTheme}"`);
+        if (!edgeDetectionEnabled) {
+          attrs.push(`    edge-detection="false"`);
+          attrs.push(`    auto-crop="false"`);
+        }
+        htmlBlock = [
+          `<div class="${hostCfg.className}">`,
+          `  <copio-scanner`,
+          ...attrs,
+          `  ></copio-scanner>`,
+          `</div>`,
+        ].join('\n');
+      }
+
+      return `<style>\n${cssBlock}\n</style>\n\n${htmlBlock}`;
+    }
+
+    function updateMountBarUi() {
+      if (currentScenario === 'handoff') {
+        mountCodePreview.innerHTML =
+          `<span class="tag">&lt;copio-handoff</span> ` +
+          `<span class="attr">mode=</span><span class="val">"single"</span> ` +
+          `<span class="attr">aspect=</span><span class="val">"receipt"</span> ` +
+          `<span class="attr">theme=</span><span class="val">"${currentTheme}"</span> ` +
+          `<span class="attr">transport=</span><span class="val">"peer"</span>` +
+          `<span class="tag">&gt;&lt;/copio-handoff&gt;</span>`;
+      } else {
+        const scenarioCfg = SCENARIOS[currentScenario];
+        const maxAttr = scenarioCfg.maxPages > 0 ? ` <span class="attr">max-pages=</span><span class="val">"${scenarioCfg.maxPages}"</span>` : '';
+        mountCodePreview.innerHTML =
+          `<span class="tag">&lt;copio-scanner</span> ` +
+          `<span class="attr">mode=</span><span class="val">"${scenarioCfg.mode}"</span> ` +
+          `<span class="attr">aspect=</span><span class="val">"${scenarioCfg.aspect}"</span>` +
+          maxAttr +
+          ` <span class="attr">theme=</span><span class="val">"${currentTheme}"</span>` +
+          `<span class="tag">&gt;&lt;/copio-scanner&gt;</span>`;
+      }
+
+      const hostCfg = HOST_MODES[currentContainer] || HOST_MODES.modal;
+      activeContainerDims.textContent = hostCfg.dims;
+
+      const swatches = THEME_SWATCHES[currentTheme] || THEME_SWATCHES.dark;
+      const activePrimary = customAccent || swatches.primary;
+      document.getElementById('swatch-bg').style.background = swatches.bg;
+      document.getElementById('swatch-surface').style.background = swatches.surface;
+      document.getElementById('swatch-primary').style.background = activePrimary;
+      document.getElementById('swatch-success').style.background = swatches.success;
+      if (customAccentInput && !customAccent) {
+        customAccentInput.value = swatches.primary;
+      }
+
+      if (dynamicCodeSnippet) {
+        dynamicCodeSnippet.textContent = buildCodeSnippet();
+      }
+    }
+
+    function logCustomEvent(eventName, detail) {
+      if (eventCounter === 0) {
+        eventLogList.innerHTML = '';
+      }
+      eventCounter += 1;
+      eventCountBadge.textContent = String(eventCounter);
+      const mobileCountBadge = document.getElementById('mobile-event-count-badge');
+      if (mobileCountBadge) mobileCountBadge.textContent = String(eventCounter);
+
+      // Summarize large base64 strings and format Blob objects for readable inspection
+      const sanitized = JSON.parse(JSON.stringify(detail, (key, value) => {
+        if ((key === 'src' || key === 'originalSrc') && typeof value === 'string' && value.length > 48) {
+          return `${value.slice(0, 32)}... (${value.length} chars)`;
+        }
+        if (value && typeof value === 'object' && (value instanceof Blob || (typeof value.size === 'number' && typeof value.type === 'string' && typeof value.slice === 'function'))) {
+          return {
+            type: value.type || 'application/octet-stream',
+            sizeBytes: value.size,
+            sizeKb: Number((value.size / 1024).toFixed(1)),
+          };
+        }
+        return value;
+      }));
+
+      const card = document.createElement('div');
+      card.className = 'event-card';
+      const time = new Date().toLocaleTimeString([], { hour12: false });
+      card.innerHTML = `
+        <div class="event-card-head">
+          <span>${eventName}</span>
+          <span style="color:var(--sandbox-text-muted); font-weight:400;">${time}</span>
+        </div>
+        <pre class="event-card-pre">${JSON.stringify(sanitized, null, 2)}</pre>
+      `;
+      eventLogList.prepend(card);
+    }
+
+    // Listen to real CustomEvents emitted by <copio-scanner>
+    [
+      COPIO_EVENTS.SCAN_COMPLETE,
+      COPIO_EVENTS.PAGE_ADDED,
+      COPIO_EVENTS.PAGE_REMOVED,
+      COPIO_EVENTS.OCR_COMPLETE,
+      COPIO_EVENTS.EXPORT_COMPLETE,
+      COPIO_EVENTS.ERROR,
+    ].forEach((evtName) => {
+      scanner.addEventListener(evtName, (e) => {
+        logCustomEvent(evtName, e.detail);
+      });
+    });
+
+    // Listen to real CustomEvents emitted by <copio-handoff> (CPO-093)
+    if (liveHandoff) {
+      [
+        COPIO_EVENTS.HANDOFF_CONNECTED,
+        COPIO_EVENTS.CONNECTION_INFO,
+        COPIO_EVENTS.PAGE_ADDED,
+        COPIO_EVENTS.ERROR,
+      ].forEach((evtName) => {
+        liveHandoff.addEventListener(evtName, (e) => {
+          logCustomEvent(evtName, e.detail);
+        });
+      });
+
+      liveHandoff.addEventListener(COPIO_EVENTS.SCAN_COMPLETE, async (e) => {
+        logCustomEvent(COPIO_EVENTS.SCAN_COMPLETE, e.detail);
+
+        // Automatically compile Searchable PDF from received pages
+        if (e.detail?.pages?.length > 0) {
+          const pagesSnapshot = [...e.detail.pages];
+          const pageWord = pagesSnapshot.length === 1 ? 'page' : 'pages';
+          const isSampleReceipt = handoffUsedSample && e.detail?.source !== 'file';
+          const transferLabel = e.detail?.source === 'file' ? 'Local upload' : 'WebRTC E2EE';
+
+          if (saasSampleMeta) {
+            saasSampleMeta.style.display = isSampleReceipt ? 'inline-flex' : 'none';
+          }
+          if (saasStatusPill) {
+            saasStatusPill.className = 'saas-status-pill verified';
+            saasStatusPill.textContent = isSampleReceipt ? '✓ Verified ($45.08)' : '✓ Document Attached';
+          }
+          if (saasVerifiedCard) {
+            saasVerifiedCard.classList.add('visible');
+          }
+          if (saasVerifiedTitle) {
+            saasVerifiedTitle.textContent = isSampleReceipt
+              ? 'Receipt Attached & Verified ($45.08)'
+              : 'Document Attached';
+          }
+          if (saasVerifiedSub) {
+            saasVerifiedSub.textContent = `${pagesSnapshot.length} ${pageWord} · ${transferLabel}`;
+          }
+
+          try {
+            if (btnDownloadPdf) {
+              btnDownloadPdf.textContent = '⏳ Compiling Searchable PDF…';
+            }
+            const compilePromise = exportService.exportDocumentAsPdf(
+              isSampleReceipt ? 'Expense-1042-Receipt' : 'Scanned-Document',
+              pagesSnapshot,
+              {
+                searchable: true,
+                download: false,
+                showProgress: false,
+              }
+            );
+            latestPdfPromise = compilePromise;
+            const pdfBlob = await compilePromise;
+
+            if (btnDownloadPdf && latestPdfPromise === compilePromise) {
+              btnDownloadPdf.textContent = '📄 Download Searchable PDF';
+            }
+
+            if (pdfBlob && latestPdfPromise === compilePromise) {
+              latestPdfBlob = pdfBlob;
+              logCustomEvent(COPIO_EVENTS.EXPORT_COMPLETE, {
+                format: 'pdf',
+                searchable: true,
+                docName: isSampleReceipt ? 'Expense-1042-Receipt.pdf' : 'Scanned-Document.pdf',
+                sizeBytes: pdfBlob.size,
+                sizeKb: Number((pdfBlob.size / 1024).toFixed(1)),
+                pageCount: pagesSnapshot.length,
+                pdfBlob,
+              });
+
+              if (saasVerifiedSub) {
+                saasVerifiedSub.textContent = `${pagesSnapshot.length} ${pageWord} · ${(pdfBlob.size / 1024).toFixed(1)} KB Searchable PDF · ${transferLabel}`;
+              }
+            }
+          } catch (err) {
+            if (btnDownloadPdf) {
+              btnDownloadPdf.textContent = '📄 Download Searchable PDF';
+            }
+            console.warn('[Handoff Demo] PDF export notice:', err);
+          }
+        }
+      });
+    }
+
+    // Split View Controller
+    function setSplitView(active) {
+      splitViewActive = active;
+      if (btnToggleSplitView) {
+        btnToggleSplitView.setAttribute('aria-pressed', String(active));
+        if (active) {
+          btnToggleSplitView.innerHTML = `<span>📱 Close Split View</span>`;
+        } else {
+          btnToggleSplitView.innerHTML = `<span>📱 Simulate Phone in Split View</span><span class="saas-simulate-pill">1-Click</span>`;
+        }
+      }
+      if (handoffStageContainer) {
+        handoffStageContainer.classList.toggle('handoff-split-active', active);
+      }
+
+      if (active && liveHandoff && simulatedScanner) {
+        if (liveHandoff.url) {
+          simulatedScanner.setAttribute('handoff', liveHandoff.url);
+          if (simulatedPhoneUrl) {
+            simulatedPhoneUrl.textContent = liveHandoff.url.replace(/^https?:\/\//, '');
+          }
+        }
+      }
+    }
+
+    btnToggleSplitView?.addEventListener('click', () => {
+      setSplitView(!splitViewActive);
+    });
+
+    btnPhoneSample?.addEventListener('click', async () => {
+      handoffUsedSample = true;
+      if (saasSampleMeta) saasSampleMeta.style.display = 'inline-flex';
+      const dataUrl = generateDocumentDataUrl('receipt');
+      const file = await dataUrlToFile(dataUrl, 'nordic-coffee-receipt.png');
+      await simulatedScanner.addFiles([file]);
+      simulatedScanner.stage = 'workbench';
+    });
+
+    btnDownloadPdf?.addEventListener('click', async () => {
+      if (latestPdfPromise) {
+        try {
+          const blob = await latestPdfPromise;
+          if (blob) latestPdfBlob = blob;
+        } catch {}
+      }
+      if (!latestPdfBlob) return;
+      const url = URL.createObjectURL(latestPdfBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Expense-1042-Receipt.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    });
+
+    btnResetHandoff?.addEventListener('click', async () => {
+      handoffUsedSample = false;
+      latestPdfBlob = null;
+      latestPdfPromise = null;
+      if (liveHandoff) {
+        await liveHandoff.clear();
+      }
+      if (saasSampleMeta) {
+        saasSampleMeta.style.display = 'none';
+      }
+      if (saasVerifiedCard) {
+        saasVerifiedCard.classList.remove('visible');
+      }
+      if (saasStatusPill) {
+        saasStatusPill.className = 'saas-status-pill';
+        saasStatusPill.textContent = '⏳ Waiting for Document';
+      }
+      if (splitViewActive && simulatedScanner) {
+        simulatedScanner.resetHandoffSender();
+        if (liveHandoff?.url) {
+          simulatedScanner.setAttribute('handoff', liveHandoff.url);
+          if (simulatedPhoneUrl) {
+            simulatedPhoneUrl.textContent = liveHandoff.url.replace(/^https?:\/\//, '');
+          }
+        }
+      }
+    });
+
+    // Optional sample generator button in the sandbox header bar (leaves <copio-scanner> Shutter & Import 100% native for real photos/camera)
+    document.getElementById('btn-load-sample')?.addEventListener('click', async () => {
+      if (scanner._isCameraActive()) {
+        scanner.stopCamera();
+      }
+
+      if (currentScenario === 'handoff') {
+        handoffUsedSample = true;
+        if (saasSampleMeta) saasSampleMeta.style.display = 'inline-flex';
+        if (!splitViewActive) {
+          setSplitView(true);
+        }
+        const dataUrl = generateDocumentDataUrl('receipt');
+        const file = await dataUrlToFile(dataUrl, 'nordic-coffee-receipt.png');
+        await simulatedScanner.addFiles([file]);
+        simulatedScanner.stage = 'workbench';
+        return;
+      }
+
+      const pages = await scanner.getPages();
+      let kind = 'receipt';
+      let filename = 'receipt.png';
+
+      if (currentScenario === 'card') {
+        const isBack = pages.length === 1;
+        kind = isBack ? 'card-back' : 'card-front';
+        filename = isBack ? 'id-card-back.png' : 'id-card-front.png';
+      } else if (currentScenario === 'invoice') {
+        const nextNum = (pages.length % 3) + 1;
+        kind = `invoice-${nextNum}`;
+        filename = `invoice-page-${nextNum}.png`;
+      }
+
+      const dataUrl = generateDocumentDataUrl(kind);
+      const file = await dataUrlToFile(dataUrl, filename);
+      await scanner.addFiles([file]);
+      scanner.stage = 'workbench';
+    });
+
+    async function loadScenario(scenarioKey, options = {}) {
+      currentScenario = scenarioKey;
+      const cfg = SCENARIOS[scenarioKey];
+
+      if (scenarioKey === 'handoff') {
+        hostFrame.style.display = 'none';
+        handoffStageContainer.classList.add('active');
+        updateMountBarUi();
+        if (liveHandoff) {
+          liveHandoff.setAttribute('theme', currentTheme);
+          if (simulatedPhoneUrl && liveHandoff.url) {
+            simulatedPhoneUrl.textContent = liveHandoff.url.replace(/^https?:\/\//, '');
+          }
+        }
+        return;
+      }
+
+      hostFrame.style.display = '';
+      handoffStageContainer.classList.remove('active');
+      if (splitViewActive) {
+        setSplitView(false);
+      }
+
+      await scanner.clear();
+      scanner.setAttribute('mode', cfg.mode);
+      scanner.setAttribute('aspect', cfg.aspect);
+      if (cfg.maxPages > 0) {
+        scanner.setAttribute('max-pages', String(cfg.maxPages));
+      } else {
+        scanner.removeAttribute('max-pages');
+      }
+
+      updateMountBarUi();
+
+      if (options.seedSample) {
+        if (scenarioKey === 'receipt') {
+          const file = await dataUrlToFile(generateDocumentDataUrl('receipt'), 'receipt.png');
+          await scanner.addFiles([file]);
+          scanner.stage = 'workbench';
+        } else if (scenarioKey === 'card') {
+          const front = await dataUrlToFile(generateDocumentDataUrl('card-front'), 'id-card-front.png');
+          const back = await dataUrlToFile(generateDocumentDataUrl('card-back'), 'id-card-back.png');
+          await scanner.addFiles([front, back]);
+          scanner.stage = 'workbench';
+        } else if (scenarioKey === 'invoice') {
+          const p1 = await dataUrlToFile(generateDocumentDataUrl('invoice-1'), 'invoice-page-1.png');
+          const p2 = await dataUrlToFile(generateDocumentDataUrl('invoice-2'), 'invoice-page-2.png');
+          const p3 = await dataUrlToFile(generateDocumentDataUrl('invoice-3'), 'invoice-page-3.png');
+          await scanner.addFiles([p1, p2, p3]);
+          scanner.stage = 'workbench';
+        }
+      }
+    }
+
+    // Container Footprint Switcher
+    document.querySelectorAll('[data-container-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentContainer = btn.getAttribute('data-container-btn');
+        hostFrame.setAttribute('data-container', currentContainer);
+        document.querySelectorAll('[data-container-btn]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        updateMountBarUi();
+      });
+    });
+
+    // Commercial Scenario Switcher
+    document.querySelectorAll('[data-scenario-btn]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const scenarioKey = btn.getAttribute('data-scenario-btn');
+        document.querySelectorAll('[data-scenario-btn]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        await loadScenario(scenarioKey, { seedSample: true });
+      });
+    });
+
+    // Auto Edge Detection Feature Switcher (On vs Off)
+    document.querySelectorAll('[data-edge-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const enabled = btn.getAttribute('data-edge-toggle') === 'on';
+        edgeDetectionEnabled = enabled;
+        document.querySelectorAll('[data-edge-toggle]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        scanner.edgeDetection = enabled;
+        scanner.autoCrop = enabled;
+        scanner.setAttribute('edge-detection', String(enabled));
+        scanner.setAttribute('auto-crop', String(enabled));
+        const mobileScannerEl = document.getElementById('mobile-standalone-scanner');
+        if (mobileScannerEl) {
+          mobileScannerEl.edgeDetection = enabled;
+          mobileScannerEl.autoCrop = enabled;
+        }
+        if (simulatedScanner) {
+          simulatedScanner.edgeDetection = enabled;
+          simulatedScanner.autoCrop = enabled;
+        }
+        updateMountBarUi();
+        logCustomEvent('auto-edge-detection', {
+          enabled,
+          backend: 'ml',
+        });
+      });
+    });
+
+    // Theme Switcher
+    document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentTheme = btn.getAttribute('data-theme-btn');
+        customAccent = null;
+        scanner.style.removeProperty('--copio-color-primary');
+        if (liveHandoff) liveHandoff.style.removeProperty('--copio-color-primary');
+        if (simulatedScanner) simulatedScanner.style.removeProperty('--copio-color-primary');
+        scanner.setAttribute('theme', currentTheme);
+        if (liveHandoff) liveHandoff.setAttribute('theme', currentTheme);
+        if (simulatedScanner) simulatedScanner.setAttribute('theme', currentTheme);
+        document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        updateMountBarUi();
+      });
+    });
+
+    // Custom Primary Accent Color Picker
+    customAccentInput?.addEventListener('input', (e) => {
+      customAccent = e.target.value;
+      scanner.style.setProperty('--copio-color-primary', customAccent);
+      if (liveHandoff) liveHandoff.style.setProperty('--copio-color-primary', customAccent);
+      if (simulatedScanner) simulatedScanner.style.setProperty('--copio-color-primary', customAccent);
+      updateMountBarUi();
+    });
+
+    // Copy Live Code Snippet
+    btnCopySnippet?.addEventListener('click', async () => {
+      const code = dynamicCodeSnippet?.textContent || '';
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        btnCopySnippet.textContent = 'Copied!';
+        setTimeout(() => {
+          btnCopySnippet.textContent = 'Copy';
+        }, 1600);
+      } catch {
+        btnCopySnippet.textContent = 'Failed';
+        setTimeout(() => {
+          btnCopySnippet.textContent = 'Copy';
+        }, 1600);
+      }
+    });
+
+    // Inspector Drawer Toggle & Clear + Mobile Controls Toggle (CPO-103)
+    const toggleInspectorBtn = document.getElementById('toggle-inspector-btn');
+    const mobileToggleInspectorBtn = document.getElementById('mobile-toggle-inspector-btn');
+    const toggleControlsBtn = document.getElementById('toggle-controls-btn');
+    const sandboxControls = document.getElementById('sandbox-controls');
+
+    function syncInspectorUi() {
+      toggleInspectorBtn?.setAttribute('aria-pressed', String(inspectorOpen));
+      mobileToggleInspectorBtn?.setAttribute('aria-pressed', String(inspectorOpen));
+      inspectorDrawer.classList.toggle('collapsed', !inspectorOpen);
+    }
+
+    syncInspectorUi();
+
+    function handleToggleInspector(scrollIntoViewOnMobile = false) {
+      inspectorOpen = !inspectorOpen;
+      syncInspectorUi();
+      if (scrollIntoViewOnMobile && inspectorOpen && window.matchMedia('(max-width: 900px)').matches) {
+        inspectorDrawer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    toggleInspectorBtn.addEventListener('click', () => handleToggleInspector(false));
+    mobileToggleInspectorBtn?.addEventListener('click', () => handleToggleInspector(true));
+
+    toggleControlsBtn?.addEventListener('click', () => {
+      const nextOpen = !sandboxControls.classList.contains('mobile-open');
+      sandboxControls.classList.toggle('mobile-open', nextOpen);
+      toggleControlsBtn.setAttribute('aria-expanded', String(nextOpen));
+    });
+
+    document.getElementById('clear-events-btn').addEventListener('click', () => {
+      eventCounter = 0;
+      eventCountBadge.textContent = '0';
+      const mobileCountBadge = document.getElementById('mobile-event-count-badge');
+      if (mobileCountBadge) mobileCountBadge.textContent = '0';
+      eventLogList.innerHTML = `<div style="color:var(--sandbox-text-muted); font-size:11px;">Event log cleared.</div>`;
+    });
+
+    // Expose scanner and SDK to window for interactive DevTools exploration
+    window.scanner = scanner;
+
+    // Detect and display active storage backend in inspector drawer
+    if (scanner.engine?.storage) {
+      scanner.engine.storage.init().then((info) => {
+        const textEl = document.getElementById('storage-status-text');
+        const swatchEl = document.getElementById('storage-status-swatch');
+        if (textEl && info) {
+          textEl.textContent = `${info.kind.toUpperCase()} (${info.persistent ? 'Persisted' : 'Volatile'})`;
+          if (swatchEl) {
+            swatchEl.style.background = info.kind === 'opfs' ? '#22c55e' : '#f59e0b';
+          }
+        }
+      }).catch(() => {});
+    }
+
+    // Initialize default scenario in live viewfinder mode unless opened directly in standalone mobile handoff mode
+    if (!isInitialMobileHandoff) {
+      loadScenario('receipt', { seedSample: false });
+    }
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { buildDocs, highlightCode, parseFrontmatter, renderMarkdown } from '../scripts/build-docs.mjs';
+import { buildSite } from '../scripts/build-site.mjs';
 import { searchEntries } from '../docs-site/assets/docs.js';
 
 describe('CPO-080: Docs site scaffold & search', () => {
@@ -56,6 +57,7 @@ npm install @copio/sdk
     assert.ok(indexHtml.includes('<copio-scanner'));
     assert.ok(indexHtml.includes("import { setAssetBase } from '/dist/index.js'"));
     assert.ok(indexHtml.includes('id="docs-search-input"'));
+    assert.ok(indexHtml.includes('href="/sandbox"'));
 
     const scannerHtml = await readFile(path.join(result.outputDir, 'scanner.html'), 'utf8');
     assert.ok(scannerHtml.includes('<copio-scanner'));
@@ -162,5 +164,18 @@ npm install @copio/sdk
     assert.ok(gsHtml.includes('SCAN_COMPLETE'));
     assert.ok(gsHtml.includes('exportPdf'));
     assert.ok(gsHtml.includes('URL.createObjectURL'));
+  });
+
+  it('CPO-103: assembles /sandbox/index.html in dist/site/ with /dist/ imports and links docs to /sandbox', async () => {
+    await buildDocs();
+    const { outputDir } = await buildSite();
+
+    const sandboxHtml = await readFile(path.join(outputDir, 'sandbox', 'index.html'), 'utf8');
+    assert.ok(sandboxHtml.includes("import { COPIO_EVENTS } from '/dist/scanner.js'"));
+    assert.ok(sandboxHtml.includes("setAssetBase('/dist/')"));
+    assert.ok(sandboxHtml.includes('href="/copio.svg"'));
+
+    const docsIndexHtml = await readFile(path.join(outputDir, 'docs', 'index.html'), 'utf8');
+    assert.ok(docsIndexHtml.includes('href="/sandbox"'));
   });
 });
