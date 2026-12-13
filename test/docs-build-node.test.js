@@ -178,4 +178,22 @@ npm install @copio/sdk
     const docsIndexHtml = await readFile(path.join(outputDir, 'docs', 'index.html'), 'utf8');
     assert.ok(docsIndexHtml.includes('href="/sandbox"'));
   });
+
+  it('CPO-083: assembles commercial product website at dist/site/index.html with favicons, meta tags, and #pricing', async () => {
+    await buildDocs();
+    const { outputDir } = await buildSite();
+
+    const rootHtml = await readFile(path.join(outputDir, 'index.html'), 'utf8');
+    assert.ok(rootHtml.includes('href="/copio.svg"'));
+    assert.ok(rootHtml.includes('href="/favicon.ico"'));
+    assert.ok(!rootHtml.includes('assets/icons/favicon'));
+    assert.ok(rootHtml.includes('property="og:url" content="https://copio.dev/"'));
+    assert.ok(rootHtml.includes('id="pricing"'));
+    assert.ok(rootHtml.includes('$499'));
+    assert.ok(rootHtml.includes('$1,999'));
+    assert.ok(rootHtml.includes('$4,999+'));
+    assert.ok(rootHtml.includes('href="/sandbox"'));
+    assert.ok(rootHtml.includes('href="/docs/"'));
+    assert.ok(rootHtml.includes('href="/demo"'));
+  });
 });
