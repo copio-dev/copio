@@ -59,15 +59,15 @@ describe('CPO-065: Release script & version consistency', () => {
       '## [0.1.7] - 2026-11-18',
       '- Previous release.',
       '',
-      '[Unreleased]: https://github.com/edwilliams/copio/compare/v0.1.7...HEAD',
-      '[0.1.7]: https://github.com/edwilliams/copio/releases/tag/v0.1.7',
+      '[Unreleased]: https://github.com/copio-dev/copio/compare/v0.1.7...HEAD',
+      '[0.1.7]: https://github.com/copio-dev/copio/releases/tag/v0.1.7',
       '',
     ].join('\n');
 
     const promoted = promoteChangelog(changelog, '0.1.8', '2026-11-19');
     assert.match(promoted, /^## \[Unreleased\]\n\n## \[0\.1\.8\] - 2026-11-19\n\n### Added\n- New release automation\./m);
-    assert.match(promoted, /^\[Unreleased\]: https:\/\/github\.com\/edwilliams\/copio\/compare\/v0\.1\.8\.\.\.HEAD$/m);
-    assert.match(promoted, /^\[0\.1\.8\]: https:\/\/github\.com\/edwilliams\/copio\/compare\/v0\.1\.7\.\.\.v0\.1\.8$/m);
+    assert.match(promoted, /^\[Unreleased\]: https:\/\/github\.com\/copio-dev\/copio\/compare\/v0\.1\.8\.\.\.HEAD$/m);
+    assert.match(promoted, /^\[0\.1\.8\]: https:\/\/github\.com\/copio-dev\/copio\/compare\/v0\.1\.7\.\.\.v0\.1\.8$/m);
   });
 
   it('rejects empty [Unreleased] unless allowEmpty is true', () => {

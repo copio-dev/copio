@@ -23,6 +23,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: '.github/cla-signatures.json'
-          path-to-document: 'https://github.com/edwilliams/copio/blob/master/CLA.md'
+          path-to-document: 'https://github.com/copio-dev/copio/blob/master/CLA.md'
           branch: 'master'
           allowlist: 'edwilliams,bot*,dependabot[bot]'

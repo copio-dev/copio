@@ -67,7 +67,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/edwilliams/copio.git"
+    "url": "git+https://github.com/copio-dev/copio.git"
   },
   "homepage": "https://copio.dev",
   "keywords": [

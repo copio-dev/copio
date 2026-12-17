@@ -132,15 +132,15 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
 
 ## Runnable Examples & 1-Click Cloud Sandboxes
 
-Complete starter apps for **Vanilla JS**, **React 19**, **Vue 3**, and **Angular 19** live in [`examples/`](https://github.com/edwilliams/copio/tree/master/examples) — each installs `@copio/sdk`, renders `<copio-scanner>`, listens to `copio:scan-complete`, and exports a PDF.
+Complete starter apps for **Vanilla JS**, **React 19**, **Vue 3**, and **Angular 19** live in [`examples/`](https://github.com/copio-dev/copio/tree/master/examples) — each installs `@copio/sdk`, renders `<copio-scanner>`, listens to `copio:scan-complete`, and exports a PDF.
 
 | Framework | Local (`npm i && npm run dev`) | StackBlitz (1-Click) |
 |---|---|---|
-| **Vanilla JS** | `examples/vanilla` | [Open in StackBlitz](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vanilla) |
-| **React 19** | `examples/react` | [Open in StackBlitz](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/react) |
-| **Vue 3** | `examples/vue` | [Open in StackBlitz](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vue) |
-| **Angular 19** | `examples/angular` | [Open in StackBlitz](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/angular) |
+| **Vanilla JS** | `examples/vanilla` | [Open in StackBlitz](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/vanilla) |
+| **React 19** | `examples/react` | [Open in StackBlitz](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/react) |
+| **Vue 3** | `examples/vue` | [Open in StackBlitz](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/vue) |
+| **Angular 19** | `examples/angular` | [Open in StackBlitz](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/angular) |
 
 Want a full cloud VS Code environment? Launch the repo's `.devcontainer` in GitHub Codespaces:
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/edwilliams/copio)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/copio-dev/copio)

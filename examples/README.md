@@ -2,16 +2,16 @@
 
 Minimal, runnable starter projects demonstrating `<copio-scanner>`, listening to `copio:scan-complete`, and exporting a multi-page PDF across major frameworks.
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/edwilliams/copio)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/copio-dev/copio)
 
 ## Examples
 
 | Framework | Directory | Local Dev | 1-Click Online Demo |
 |---|---|---|---|
-| **Vanilla JS** (Vite) | [`examples/vanilla`](./vanilla) | `cd examples/vanilla && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vanilla) |
-| **React 19** (Vite + TS) | [`examples/react`](./react) | `cd examples/react && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/react) |
-| **Vue 3** (Vite + TS) | [`examples/vue`](./vue) | `cd examples/vue && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vue) |
-| **Angular 19** (Standalone + TS) | [`examples/angular`](./angular) | `cd examples/angular && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/edwilliams/copio/tree/master/examples/angular) |
+| **Vanilla JS** (Vite) | [`examples/vanilla`](./vanilla) | `cd examples/vanilla && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/vanilla) |
+| **React 19** (Vite + TS) | [`examples/react`](./react) | `cd examples/react && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/react) |
+| **Vue 3** (Vite + TS) | [`examples/vue`](./vue) | `cd examples/vue && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/vue) |
+| **Angular 19** (Standalone + TS) | [`examples/angular`](./angular) | `cd examples/angular && npm i && npm run dev` | [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/copio-dev/copio/tree/master/examples/angular) |
 
 ## What Each Example Demonstrates
 
