@@ -4,6 +4,7 @@
 All active and backlog tickets live in **Linear** under the **Copio (`CPO`)** team (workspace `ewd`).
 - Do **not** track or update ticket statuses in `docs/tickets/` (archived for historical reference only; `docs/strategy/`, `docs/adr/`, and `docs/licensing-keys.md` remain active).
 - When picking the next ticket automatically, select the highest-priority **unblocked** `Todo` issue in the `Copio` team that does **not** carry the `owner:ed` label.
+- **Always read all Linear comments (`list_comments`)** on the selected issue before starting work, treating Ed's comments as up-to-date requirements, clarifications, or scope adjustments.
 - Move the issue to `In Progress` when starting work. Because Linear is connected to GitHub, referencing the issue ID (e.g. `CPO-1`) in the branch name (`feature/CPO-1`) or PR title/body automatically links the PR and transitions the issue to `In Review` and `Done` on merge (or update it via the Linear MCP if needed).
 
 ## Ticket Completion & PR Workflow
@@ -30,10 +31,11 @@ When invoked via `/goal`:
 3. **Continuous Loop Mode (ONLY when loop trigger is present)**:
    - Perform the Single-Ticket workflow for the active or next ticket.
    - After opening the PR and verifying CI and the preview URL, do not stop.
-   - Poll GitHub every 3 minutes for:
+   - Poll every 3 minutes for:
      - PR merge state: `gh pr view <PR_NUMBER> --json state --jq .state`
-     - Review comments/feedback from `edwilliams`: `gh pr view <PR_NUMBER> --json comments,reviews` (and inline diff comments via `gh api repos/edwilliams/copio/pulls/<PR_NUMBER>/comments`).
-   - Prefix agent PR replies with `🤖` so agent replies are distinct from `edwilliams` comments, and address any unaddressed feedback from `edwilliams`.
-   - If new comments arrive: fix code, verify with `npm run check:ci`, commit & push, verify `gh pr checks`, and reply on the PR with `🤖`.
+     - Review comments/feedback from `edwilliams` on GitHub: `gh pr view <PR_NUMBER> --json comments,reviews` (and inline diff comments via `gh api repos/edwilliams/copio/pulls/<PR_NUMBER>/comments`).
+     - New comments on the Linear issue via `list_comments`.
+   - Prefix agent PR and Linear replies with `🤖` so agent replies are distinct from `edwilliams` comments, and address any unaddressed feedback from `edwilliams`.
+   - If new comments arrive (on GitHub or Linear): fix code, verify with `npm run check:ci`, commit & push, verify `gh pr checks`, and reply where the comment was left with `🤖`.
    - As soon as the PR state is `MERGED`, switch to master, `git pull origin master`, confirm the Linear issue is marked `Done`, and automatically proceed to the next unblocked `Todo` issue in Linear.
 
