@@ -243,8 +243,8 @@ Runnable starter apps in [`examples/`](examples/README.md) (`npm i && npm run de
 ## Ecosystem
 
 `@copio/sdk` powers two open-source reference applications:
-- **[`copio-documents`](https://github.com/copio-dev/documents)** — Standalone offline-first document & Markdown notes workspace PWA with full-database WebRTC sync.
-- **[`copio-cards`](https://github.com/copio-dev/cards)** — Offline loyalty & ID card wallet PWA built on `<copio-scanner aspect="card">`.
+- **[`copio-documents`](https://github.com/copio-dev/documents)** ([live app → `documents.copio.dev`](https://documents.copio.dev)) — Standalone offline-first document & Markdown notes workspace PWA with full-database WebRTC sync.
+- **[`copio-cards`](https://github.com/copio-dev/cards)** ([live app → `cards.copio.dev`](https://cards.copio.dev)) — Offline loyalty & ID card wallet PWA built on `<copio-scanner aspect="card">`.
 
 ---
 
