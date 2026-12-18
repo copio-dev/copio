@@ -5,6 +5,8 @@ All notable changes to `@copio/sdk` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+> **Licensing Clarification:** All versions of `@copio/sdk` are dual-licensed under **AGPL-3.0** and a **Commercial License** (see [`LICENSE`](LICENSE) and [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md)). Earlier `README.md` references to MIT were in error.
+
 ## [Unreleased]
 
 ## [0.1.10] - 2026-12-09
@@ -86,12 +88,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial `@copio/sdk` release (`<copio-scanner>`, `CopioEngine`, Ports & Adapters, Tesseract WASM OCR, PDFKit / Searchable PDF export, and P2P Sync).
 
-[Unreleased]: https://github.com/edwilliams/copio/compare/v0.1.10...HEAD
-[0.1.10]: https://github.com/edwilliams/copio/compare/v0.1.9...v0.1.10
-[0.1.9]: https://github.com/edwilliams/copio/compare/v0.1.8...v0.1.9
-[0.1.8]: https://github.com/edwilliams/copio/compare/v0.1.7...v0.1.8
-[0.1.7]: https://github.com/edwilliams/copio/releases/tag/v0.1.7
-[0.1.6]: https://github.com/edwilliams/copio/releases/tag/v0.1.6
-[0.1.2]: https://github.com/edwilliams/copio/releases/tag/v0.1.2
-[0.1.1]: https://github.com/edwilliams/copio/releases/tag/v0.1.1
-[0.1.0]: https://github.com/edwilliams/copio/releases/tag/v0.1.0
+[Unreleased]: https://github.com/copio-dev/copio/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/copio-dev/copio/compare/v0.1.9...v0.1.10
+[0.1.9]: https://github.com/copio-dev/copio/compare/v0.1.8...v0.1.9
+[0.1.8]: https://github.com/copio-dev/copio/compare/v0.1.7...v0.1.8
+[0.1.7]: https://github.com/copio-dev/copio/releases/tag/v0.1.7
+[0.1.6]: https://github.com/copio-dev/copio/releases/tag/v0.1.6
+[0.1.2]: https://github.com/copio-dev/copio/releases/tag/v0.1.2
+[0.1.1]: https://github.com/copio-dev/copio/releases/tag/v0.1.1
+[0.1.0]: https://github.com/copio-dev/copio/releases/tag/v0.1.0

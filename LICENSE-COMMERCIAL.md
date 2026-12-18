@@ -38,6 +38,6 @@ If your project or company is unable to comply with the copyleft obligations of 
 To obtain a Copio Commercial License or discuss enterprise agreements:
 - **Website:** [https://copio.dev](https://copio.dev)
 - **Contact:** `license@copio.dev` or `edwilliamsdevelopment@gmail.com`
-- **GitHub:** [https://github.com/edwilliams/copio](https://github.com/edwilliams/copio)
+- **GitHub:** [https://github.com/copio-dev/copio](https://github.com/copio-dev/copio)
 
 *For the complete free and open-source terms, refer to the [LICENSE](LICENSE) file.*

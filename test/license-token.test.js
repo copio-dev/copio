@@ -50,7 +50,7 @@ describe('CPO-052: Offline Ed25519 Licence Key Verification (Browser WebCrypto)'
     expect(expired.code).to.equal('expired');
     expect(expired.expiredForBuild).to.be.true;
 
-    const tampered = `${token.slice(0, -2)}AA`;
+    const tampered = `${token.slice(0, -2)}${token.endsWith('AA') ? 'BB' : 'AA'}`;
     const tamperedResult = await verifyLicenseToken(tampered, {
       publicKeys: { 'k2026-browser': pair.publicKeyBase64Url },
       buildDate: '2026-06-01T00:00:00.000Z',

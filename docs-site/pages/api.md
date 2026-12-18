@@ -8,7 +8,7 @@ slug: api
 
 # API Reference
 
-The `@copio/sdk` v1.0 API is organized into focused entry points and generated directly from the package **Custom Elements Manifest** (`dist/custom-elements.json`) and [ADR 0004](https://github.com/edwilliams/copio). Only **Public** and **Advanced** exports are documented here; internal utilities and app-only dialogs are excluded.
+The `@copio/sdk` v1.0 API is organized into focused entry points and generated directly from the package **Custom Elements Manifest** (`dist/custom-elements.json`) and [ADR 0004](https://github.com/copio-dev/copio). Only **Public** and **Advanced** exports are documented here; internal utilities and app-only dialogs are excluded.
 
 ## Package Entry Points
 

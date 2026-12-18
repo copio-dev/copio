@@ -43,11 +43,11 @@ describe('CPO-085: Live Interactive Demo (Dynamic Snippet & StackBlitz Links)', 
     const html = await res.text();
 
     const expectedLinks = [
-      'https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vanilla',
-      'https://stackblitz.com/github/edwilliams/copio/tree/master/examples/react',
-      'https://stackblitz.com/github/edwilliams/copio/tree/master/examples/vue',
-      'https://stackblitz.com/github/edwilliams/copio/tree/master/examples/angular',
-      'https://codespaces.new/edwilliams/copio',
+      'https://stackblitz.com/github/copio-dev/copio/tree/master/examples/vanilla',
+      'https://stackblitz.com/github/copio-dev/copio/tree/master/examples/react',
+      'https://stackblitz.com/github/copio-dev/copio/tree/master/examples/vue',
+      'https://stackblitz.com/github/copio-dev/copio/tree/master/examples/angular',
+      'https://codespaces.new/copio-dev/copio',
     ];
 
     for (const url of expectedLinks) {

@@ -42,7 +42,7 @@ Read the full agreement in [CLA.md](CLA.md).
 ### Installation
 Clone the repository and install dependencies:
 ```bash
-git clone https://github.com/edwilliams/copio.git
+git clone https://github.com/copio-dev/copio.git
 cd copio
 npm install
 ```
