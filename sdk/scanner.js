@@ -784,9 +784,44 @@ export class CopioScanner extends BaseElement {
       if (!mag || !stageImg || !stageImg.complete || !stageImg.naturalWidth) return;
 
       mag.style.display = 'block';
-      mag.style.left = `${(normX * 100).toFixed(2)}%`;
-      mag.style.top = `${(normY * 100).toFixed(2)}%`;
-      mag.style.transform = normY < 0.25 ? 'translate(-50%, 35%)' : 'translate(-50%, -125%)';
+      const wrapper = shadow.getElementById('canvas-wrapper');
+      const viewport = shadow.getElementById('canvas-viewport');
+      const wrapRect = wrapper?.getBoundingClientRect();
+      const vpRect = viewport?.getBoundingClientRect();
+      const magW = mag.offsetWidth || mag.width || 96;
+      const magH = mag.offsetHeight || mag.height || 96;
+
+      if (wrapRect && vpRect && wrapRect.width > 0 && wrapRect.height > 0) {
+        const margin = 6;
+        const cornerPxX = normX * wrapRect.width;
+        const cornerPxY = normY * wrapRect.height;
+
+        const minLeft = vpRect.left - wrapRect.left + margin;
+        const maxLeft = vpRect.right - wrapRect.left - magW - margin;
+        const idealLeft = cornerPxX - magW / 2;
+        const clampedLeft =
+          maxLeft < minLeft
+            ? (minLeft + maxLeft) / 2
+            : Math.min(Math.max(idealLeft, minLeft), maxLeft);
+
+        const minTop = vpRect.top - wrapRect.top + margin;
+        const maxTop = vpRect.bottom - wrapRect.top - magH - margin;
+        const aboveTop = cornerPxY - magH - 28;
+        const belowTop = cornerPxY + 28;
+        const idealTop = aboveTop >= minTop ? aboveTop : belowTop;
+        const clampedTop =
+          maxTop < minTop
+            ? (minTop + maxTop) / 2
+            : Math.min(Math.max(idealTop, minTop), maxTop);
+
+        mag.style.left = `${clampedLeft.toFixed(1)}px`;
+        mag.style.top = `${clampedTop.toFixed(1)}px`;
+        mag.style.transform = 'none';
+      } else {
+        mag.style.left = `${(normX * 100).toFixed(2)}%`;
+        mag.style.top = `${(normY * 100).toFixed(2)}%`;
+        mag.style.transform = normY < 0.25 ? 'translate(-50%, 35%)' : 'translate(-50%, -125%)';
+      }
 
       const mCtx = mag.getContext('2d');
       if (!mCtx) return;
@@ -863,6 +898,7 @@ export class CopioScanner extends BaseElement {
 
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
     };
 
     const onPointerMove = (e) => {
@@ -894,14 +930,38 @@ export class CopioScanner extends BaseElement {
           nextQuad[k].y = initialQuad[k].y + clampedDy;
         }
       } else if (activeCorner && nextQuad[activeCorner]) {
-        const nx = Math.min(Math.max(0, initialQuad[activeCorner].x + dx), 1);
-        const ny = Math.min(Math.max(0, initialQuad[activeCorner].y + dy), 1);
-        nextQuad[activeCorner].x = nx;
-        nextQuad[activeCorner].y = ny;
-        updateMagnifier(nx, ny);
+        const targetX = Math.min(Math.max(0, initialQuad[activeCorner].x + dx), 1);
+        const targetY = Math.min(Math.max(0, initialQuad[activeCorner].y + dy), 1);
+        const prevPt = this.#draftQuad?.[activeCorner] || initialQuad[activeCorner];
+        nextQuad[activeCorner] = { x: targetX, y: targetY };
+
+        if (!this.#isConvexQuad(nextQuad)) {
+          // Slide smoothly up to the convex boundary so corners never cross or invert the quad
+          let lo = 0;
+          let hi = 1;
+          for (let step = 0; step < 8; step++) {
+            const mid = (lo + hi) / 2;
+            const probe = cloneQuad(nextQuad);
+            probe[activeCorner] = {
+              x: prevPt.x + (targetX - prevPt.x) * mid,
+              y: prevPt.y + (targetY - prevPt.y) * mid,
+            };
+            if (this.#isConvexQuad(probe)) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+          nextQuad[activeCorner] = {
+            x: prevPt.x + (targetX - prevPt.x) * lo,
+            y: prevPt.y + (targetY - prevPt.y) * lo,
+          };
+        }
+
+        updateMagnifier(nextQuad[activeCorner].x, nextQuad[activeCorner].y);
       }
 
-      this.#draftQuad = nextQuad;
+      this.#draftQuad = this.#clampQuad(nextQuad);
       this.#updateCropBoxUi();
     };
 
@@ -912,6 +972,7 @@ export class CopioScanner extends BaseElement {
       hideMagnifier();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
     };
 
     quadOutline.addEventListener('pointerdown', onPointerDown);
@@ -920,11 +981,38 @@ export class CopioScanner extends BaseElement {
     });
   }
 
+  #clampQuad(quad) {
+    const clamp = (v, fallback) => (Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : fallback);
+    return {
+      topLeft: { x: clamp(quad?.topLeft?.x, 0.05), y: clamp(quad?.topLeft?.y, 0.05) },
+      topRight: { x: clamp(quad?.topRight?.x, 0.95), y: clamp(quad?.topRight?.y, 0.05) },
+      bottomRight: { x: clamp(quad?.bottomRight?.x, 0.95), y: clamp(quad?.bottomRight?.y, 0.95) },
+      bottomLeft: { x: clamp(quad?.bottomLeft?.x, 0.05), y: clamp(quad?.bottomLeft?.y, 0.95) },
+    };
+  }
+
+  #isConvexQuad(quad) {
+    const pts = [quad.topLeft, quad.topRight, quad.bottomRight, quad.bottomLeft];
+    const minCross = 0.002;
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % 4];
+      const c = pts[(i + 2) % 4];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      if (!Number.isFinite(cross) || cross <= minCross) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   #updateCropBoxUi() {
     const shadow = this.shadowRoot;
     if (!shadow || !this.#draftQuad) return;
 
-    const { topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl } = this.#draftQuad;
+    const clamped = this.#clampQuad(this.#draftQuad);
+    this.#draftQuad = clamped;
+    const { topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl } = clamped;
     const p = (pt) => `${(pt.x * 100).toFixed(2)},${(pt.y * 100).toFixed(2)}`;
     const ptsStr = `${p(tl)} ${p(tr)} ${p(br)} ${p(bl)}`;
 
@@ -1085,9 +1173,9 @@ export class CopioScanner extends BaseElement {
       const activePage = pages[this.#activePageIndex];
 
       // Card side switcher visibility
+      const isCardGuided = this.aspect === 'card' && this.maxPages === 2;
       const cardSwitcher = shadow.getElementById('card-side-switcher');
       if (cardSwitcher) {
-        const isCardGuided = this.aspect === 'card' && this.maxPages === 2;
         cardSwitcher.style.display = isCardGuided ? 'flex' : 'none';
         const btnFront = shadow.getElementById('btn-card-front');
         const btnBack = shadow.getElementById('btn-card-back');
@@ -1105,6 +1193,7 @@ export class CopioScanner extends BaseElement {
       const viewport = shadow.getElementById('canvas-viewport');
       if (viewport) {
         viewport.classList.toggle('is-cropping', this.#cropMode);
+        viewport.classList.toggle('has-card-switcher', isCardGuided);
       }
 
       // Image in viewport: in crop mode show uncropped original with active rotation and filter (WYSIWYG)
@@ -1162,7 +1251,7 @@ export class CopioScanner extends BaseElement {
             bottomRight: { x: 0.95, y: 0.95 },
             bottomLeft: { x: 0.05, y: 0.95 },
           };
-        this.#draftQuad = quadOriginalToRotated(priorQuad, rot);
+        this.#draftQuad = this.#clampQuad(quadOriginalToRotated(priorQuad, rot));
         this.#updateCropBoxUi();
       } else if (cropLayer) {
         cropLayer.remove();
@@ -1173,7 +1262,11 @@ export class CopioScanner extends BaseElement {
         el.setAttribute('aria-pressed', el.getAttribute('data-filter') === activeFilter ? 'true' : 'false');
       });
 
-      // Crop button text
+      // Crop button text & pressed state
+      const cropBtn = shadow.getElementById('btn-crop');
+      if (cropBtn) {
+        cropBtn.setAttribute('aria-pressed', String(this.#cropMode));
+      }
       const cropBtnLabel = shadow.getElementById('crop-btn-label');
       if (cropBtnLabel) {
         cropBtnLabel.textContent = this.#cropMode ? 'Apply' : 'Crop';

@@ -673,7 +673,7 @@ export const scannerCss = `
 .copio-stage-canvas,
 .copio-canvas-viewport {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -681,15 +681,20 @@ export const scannerCss = `
   overflow: hidden;
   padding: 16px 20px 44px 20px;
   background: var(--copio-color-stage-bg);
-  min-height: 180px;
+  min-height: 0;
+  min-width: 0;
 }
 
 .copio-canvas-viewport.is-cropping {
-  padding: 24px;
+  padding: calc(var(--copio-crop-handle-hit, 48px) / 2);
 }
 
 .copio-canvas-viewport.has-card-switcher {
   padding-top: 66px;
+}
+
+.copio-canvas-viewport.is-cropping.has-card-switcher {
+  padding-top: calc(64px + var(--copio-crop-handle-hit, 48px) / 2);
 }
 
 /* Card Side Switcher */
@@ -739,6 +744,8 @@ export const scannerCss = `
   justify-content: center;
   max-width: 100%;
   max-height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .copio-stage-canvas img,
@@ -1332,11 +1339,17 @@ export const scannerCss = `
   }
   .copio-stage-canvas,
   .copio-canvas-viewport {
-    min-height: 120px;
+    min-height: 0;
     padding: 12px;
   }
   .copio-canvas-viewport.is-cropping {
-    padding: 20px;
+    padding: calc(var(--copio-crop-handle-hit, 48px) / 2);
+  }
+  .copio-canvas-viewport.has-card-switcher {
+    padding-top: 66px;
+  }
+  .copio-canvas-viewport.is-cropping.has-card-switcher {
+    padding-top: calc(64px + var(--copio-crop-handle-hit, 48px) / 2);
   }
   .copio-filmstrip,
   .copio-filmstrip-bar {
@@ -1403,13 +1416,26 @@ export const scannerCss = `
   .copio-toolbar,
   .copio-controls-dock {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+  }
+  .copio-filter-bar {
+    width: auto;
+    flex: 0 0 auto;
+  }
+  .copio-filter-pill {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    min-height: 36px;
   }
   .copio-toolbar-tools {
     width: auto;
-    flex: 1;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
     gap: 6px;
+    min-width: 0;
   }
   .copio-toolbar-tools .copio-tool-btn {
     flex: 1 1 56px;
@@ -1417,7 +1443,8 @@ export const scannerCss = `
   }
   .copio-toolbar-actions {
     width: auto;
-    min-width: 200px;
+    flex: 0 0 auto;
+    min-width: 160px;
   }
 }
 
