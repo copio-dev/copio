@@ -342,4 +342,36 @@ describe('CPO-18: Cropper Overlay Bounds & Scanner Visual Snags', function () {
     expect(scanner.isFullscreen).to.be.false;
     expect(btn.getAttribute('aria-pressed')).to.equal('false');
   });
+
+  it('supports auto-fullscreen on crop/camera tap and respects manual user exit', async () => {
+    const host = document.createElement('div');
+    host.style.width = '360px';
+    host.style.height = '640px';
+    fixture.appendChild(host);
+
+    const scanner = document.createElement('copio-scanner');
+    scanner.setAttribute('auto-fullscreen', 'true');
+    host.appendChild(scanner);
+
+    const file = await createTestImageFile('auto-fs.png', 1000, 1400);
+    await scanner.addFiles([file]);
+    scanner.stage = 'workbench';
+    await waitForLayout(scanner.shadowRoot.getElementById('stage-img'));
+
+    const cropBtn = scanner.shadowRoot.getElementById('btn-crop');
+    cropBtn.click();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(scanner.isFullscreen).to.be.true;
+
+    // User manually exits fullscreen via Escape
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(scanner.isFullscreen).to.be.false;
+
+    // Closing & re-opening crop should respect the manual exit and not force fullscreen again
+    cropBtn.click(); // apply/close crop
+    await new Promise((r) => setTimeout(r, 40));
+    cropBtn.click(); // re-open crop
+    await new Promise((r) => setTimeout(r, 40));
+    expect(scanner.isFullscreen).to.be.false;
+  });
 });

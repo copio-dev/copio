@@ -96,6 +96,8 @@ export class CopioScanner extends BaseElement {
   #unsubscribeLicense = null;
   #isOpen = false;
   #isFullscreen = false;
+  #autoFullscreen = 'auto'; // 'auto' | 'true' | 'false'
+  #userExitedFullscreen = false;
   #stage = 'viewfinder'; // 'viewfinder' | 'workbench'
   #activePageIndex = 0;
   #pageCount = 0;
@@ -164,6 +166,7 @@ export class CopioScanner extends BaseElement {
       'edge-model',
       'auto-crop',
       'auto-capture',
+      'auto-fullscreen',
     ];
   }
 
@@ -192,6 +195,7 @@ export class CopioScanner extends BaseElement {
       if (this.hasAttribute('edge-model')) this.#edgeModel = this.getAttribute('edge-model') === 'classical' ? 'classical' : 'ml';
       if (this.hasAttribute('auto-crop')) this.#autoCrop = this.getAttribute('auto-crop') !== 'false';
       if (this.hasAttribute('auto-capture')) this.#autoCapture = this.getAttribute('auto-capture') !== 'false' && this.getAttribute('auto-capture') !== null;
+      if (this.hasAttribute('auto-fullscreen')) this.#autoFullscreen = this.getAttribute('auto-fullscreen') || 'auto';
       for (const k of ['relay-url', 'signaling-url', 'ice-transport-policy']) {
         if (this.hasAttribute(k)) opts[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = this.getAttribute(k);
       }
@@ -331,6 +335,9 @@ export class CopioScanner extends BaseElement {
 
   #onFullscreenChange = () => {
     const isNative = this.#nativeFsEl() === this;
+    if (!isNative && this.#isFullscreen && !this.hasAttribute('data-fullscreen')) {
+      this.#userExitedFullscreen = true;
+    }
     if (isNative || !this.hasAttribute('data-fullscreen')) {
       this.#isFullscreen = isNative;
     }
@@ -339,6 +346,7 @@ export class CopioScanner extends BaseElement {
 
   #onKeyDown = (e) => {
     if (e.key === 'Escape' && this.hasAttribute('data-fullscreen')) {
+      this.#userExitedFullscreen = true;
       this.#exitFallbackFullscreen();
     }
   };
@@ -371,6 +379,7 @@ export class CopioScanner extends BaseElement {
   /** @returns {Promise<boolean>} */
   async toggleFullscreen() {
     if (this.isFullscreen) {
+      this.#userExitedFullscreen = true;
       if (this.#nativeFsEl() === this) {
         try {
           const exit = document.exitFullscreen || /** @type {any} */ (document).webkitExitFullscreen;
@@ -381,6 +390,7 @@ export class CopioScanner extends BaseElement {
       return false;
     }
 
+    this.#userExitedFullscreen = false;
     let enteredNative = false;
     try {
       const req = this.requestFullscreen || /** @type {any} */ (this).webkitRequestFullscreen;
@@ -395,6 +405,35 @@ export class CopioScanner extends BaseElement {
     else this.setAttribute('data-fullscreen', 'true');
     this.#syncFullscreenButton();
     return true;
+  }
+
+  #shouldAutoFullscreen(trigger) {
+    if (this.#autoFullscreen === 'false' || this.isFullscreen || this.#userExitedFullscreen) return false;
+    if (this.#autoFullscreen === 'true') return true;
+    if (typeof window === 'undefined') return false;
+    if (/** @type {any} */ (window).__WTR_CONFIG__ !== undefined && navigator.webdriver === true) return false;
+
+    const hostRect = this.getBoundingClientRect();
+    const isSmallScreen = window.innerWidth <= 768;
+    const isBoxedIn = hostRect.height < window.innerHeight * 0.85 || hostRect.width < window.innerWidth * 0.92;
+    if (isSmallScreen && isBoxedIn) return true;
+
+    if (trigger === 'crop') {
+      const vp = this.shadowRoot?.getElementById('canvas-viewport');
+      const img = /** @type {HTMLImageElement|null} */ (this.shadowRoot?.getElementById('stage-img'));
+      const vpRect = vp?.getBoundingClientRect();
+      if (isSmallScreen && vpRect && (vpRect.height < 340 || vpRect.width < 340)) return true;
+      if (isSmallScreen && img?.naturalWidth && vpRect && (img.naturalWidth > vpRect.width * 2 || img.naturalHeight > vpRect.height * 2)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  #maybeAutoFullscreen(trigger) {
+    if (this.#shouldAutoFullscreen(trigger)) {
+      this.toggleFullscreen().catch(() => {});
+    }
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
@@ -485,6 +524,9 @@ export class CopioScanner extends BaseElement {
         break;
       case 'auto-capture':
         this.autoCapture = newValue !== 'false' && newValue !== null;
+        break;
+      case 'auto-fullscreen':
+        this.#autoFullscreen = newValue || 'auto';
         break;
     }
   }
@@ -780,6 +822,7 @@ export class CopioScanner extends BaseElement {
     shadow.getElementById('camera-feed')?.addEventListener('click', async (e) => {
       if (e.target && /** @type {HTMLElement} */ (e.target).closest('button, input, a, select')) return;
       if (!this.#cameraStream && this.#stage === 'viewfinder') {
+        this.#maybeAutoFullscreen('camera');
         await this.startCamera().catch(() => {});
       }
     });
@@ -808,6 +851,7 @@ export class CopioScanner extends BaseElement {
     });
 
     shadow.getElementById('btn-crop')?.addEventListener('click', async () => {
+      if (!this.#cropMode) this.#maybeAutoFullscreen('crop');
       await this.#toggleCropMode();
     });
 
