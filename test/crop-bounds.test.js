@@ -274,4 +274,72 @@ describe('CPO-18: Cropper Overlay Bounds & Scanner Visual Snags', function () {
     window.dispatchEvent(new PointerEvent('pointercancel', {}));
     expect(mag.style.display).to.equal('none');
   });
+
+  it('keeps viewfinder camera feed and live quad overlay strictly above shutter dock and fades framing guide while tracking', async () => {
+    const host = document.createElement('div');
+    host.style.width = '360px';
+    host.style.height = '640px';
+    fixture.appendChild(host);
+
+    const scanner = document.createElement('copio-scanner');
+    host.appendChild(scanner);
+
+    const shadow = scanner.shadowRoot;
+    const feed = shadow.getElementById('camera-feed');
+    const overlay = shadow.getElementById('live-quad-overlay');
+    const dock = shadow.querySelector('.copio-shutter-dock');
+    const hud = shadow.querySelector('.copio-viewfinder-hud-top');
+    const guide = shadow.getElementById('framing-guide');
+
+    const feedRect = feed.getBoundingClientRect();
+    const dockRect = dock.getBoundingClientRect();
+
+    // Camera feed sits strictly above the shutter dock (never behind/overlapping controls)
+    expect(feedRect.bottom).to.be.at.most(dockRect.top + 1);
+
+    const feedStyle = getComputedStyle(feed);
+    const overlayStyle = getComputedStyle(overlay);
+    const dockStyle = getComputedStyle(dock);
+    const hudStyle = getComputedStyle(hud);
+
+    expect(feedStyle.overflow).to.equal('hidden');
+    expect(overlayStyle.overflow).to.equal('hidden');
+    expect(Number(overlayStyle.zIndex)).to.be.below(Number(dockStyle.zIndex));
+    expect(Number(overlayStyle.zIndex)).to.be.below(Number(hudStyle.zIndex));
+
+    // Static framing guide fades out while live edge tracking is active
+    feed.classList.add('is-tracking');
+    expect(getComputedStyle(guide).pointerEvents).to.equal('none');
+    await new Promise((r) => setTimeout(r, 220));
+    expect(parseFloat(getComputedStyle(guide).opacity)).to.equal(0);
+  });
+
+  it('provides a >=44px fullscreen toggle button that toggles fullscreen and exits on Escape', async () => {
+    const host = document.createElement('div');
+    host.style.width = '360px';
+    host.style.height = '640px';
+    fixture.appendChild(host);
+
+    const scanner = document.createElement('copio-scanner');
+    host.appendChild(scanner);
+
+    const btn = scanner.shadowRoot.getElementById('btn-fullscreen');
+    expect(btn).to.exist;
+    const rect = btn.getBoundingClientRect();
+    expect(rect.width).to.be.at.least(44);
+    expect(rect.height).to.be.at.least(44);
+    expect(btn.getAttribute('aria-pressed')).to.equal('false');
+    expect(scanner.isFullscreen).to.be.false;
+
+    // In headless tests without user gesture, requestFullscreen falls back to data-fullscreen="true"
+    await scanner.toggleFullscreen();
+    expect(scanner.isFullscreen).to.be.true;
+    expect(btn.getAttribute('aria-pressed')).to.equal('true');
+    expect(btn.getAttribute('aria-label')).to.equal('Exit fullscreen');
+
+    // Escape key exits fallback fullscreen cleanly
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(scanner.isFullscreen).to.be.false;
+    expect(btn.getAttribute('aria-pressed')).to.equal('false');
+  });
 });

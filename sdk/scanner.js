@@ -95,6 +95,7 @@ export class CopioScanner extends BaseElement {
   #unsubscribeRepo = null;
   #unsubscribeLicense = null;
   #isOpen = false;
+  #isFullscreen = false;
   #stage = 'viewfinder'; // 'viewfinder' | 'workbench'
   #activePageIndex = 0;
   #pageCount = 0;
@@ -217,6 +218,8 @@ export class CopioScanner extends BaseElement {
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.#onVisibilityChange);
+      document.addEventListener('fullscreenchange', this.#onFullscreenChange);
+      document.addEventListener('keydown', this.#onKeyDown);
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', this.#onPageHide);
@@ -258,6 +261,12 @@ export class CopioScanner extends BaseElement {
   disconnectedCallback() {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.#onVisibilityChange);
+      document.removeEventListener('fullscreenchange', this.#onFullscreenChange);
+      document.removeEventListener('keydown', this.#onKeyDown);
+    }
+    if (this.#isFullscreen) {
+      this.#isFullscreen = false;
+      this.removeAttribute('data-fullscreen');
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.#onPageHide);
@@ -314,6 +323,79 @@ export class CopioScanner extends BaseElement {
   #onPageHide = () => {
     this.#stopCameraStream();
   };
+
+  #nativeFsEl() {
+    if (typeof document === 'undefined') return null;
+    return document.fullscreenElement || /** @type {any} */ (document).webkitFullscreenElement || null;
+  }
+
+  #onFullscreenChange = () => {
+    const isNative = this.#nativeFsEl() === this;
+    if (isNative || !this.hasAttribute('data-fullscreen')) {
+      this.#isFullscreen = isNative;
+    }
+    this.#syncFullscreenButton();
+  };
+
+  #onKeyDown = (e) => {
+    if (e.key === 'Escape' && this.hasAttribute('data-fullscreen')) {
+      this.#exitFallbackFullscreen();
+    }
+  };
+
+  #exitFallbackFullscreen() {
+    this.#isFullscreen = false;
+    this.removeAttribute('data-fullscreen');
+    this.#syncFullscreenButton();
+  }
+
+  #syncFullscreenButton() {
+    const btn = this.shadowRoot?.getElementById('btn-fullscreen');
+    if (!btn) return;
+    const active = this.isFullscreen;
+    const label = active ? 'Exit fullscreen' : 'Enter fullscreen';
+    btn.setAttribute('aria-pressed', String(active));
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    const d = active
+      ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'
+      : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7';
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
+  }
+
+  /** @returns {boolean} */
+  get isFullscreen() {
+    return this.#nativeFsEl() === this || this.#isFullscreen || this.hasAttribute('data-fullscreen');
+  }
+
+  /** @returns {Promise<boolean>} */
+  async toggleFullscreen() {
+    if (this.isFullscreen) {
+      if (this.#nativeFsEl() === this) {
+        try {
+          const exit = document.exitFullscreen || /** @type {any} */ (document).webkitExitFullscreen;
+          if (typeof exit === 'function') await exit.call(document);
+        } catch {}
+      }
+      this.#exitFallbackFullscreen();
+      return false;
+    }
+
+    let enteredNative = false;
+    try {
+      const req = this.requestFullscreen || /** @type {any} */ (this).webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        await req.call(this);
+        enteredNative = this.#nativeFsEl() === this;
+      }
+    } catch {}
+
+    this.#isFullscreen = true;
+    if (enteredNative) this.removeAttribute('data-fullscreen');
+    else this.setAttribute('data-fullscreen', 'true');
+    this.#syncFullscreenButton();
+    return true;
+  }
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (oldValue === newValue || !this.#engine) return;
@@ -447,6 +529,9 @@ export class CopioScanner extends BaseElement {
               <button type="button" class="copio-stage-tab" id="tab-viewfinder" role="tab" aria-selected="true">Camera</button>
               <button type="button" class="copio-stage-tab" id="tab-workbench" role="tab" aria-selected="false">Workbench</button>
             </div>
+            <button type="button" class="copio-fullscreen-btn" id="btn-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
             <slot name="header-actions"></slot>
           </div>
         </header>
@@ -667,6 +752,9 @@ export class CopioScanner extends BaseElement {
     });
     shadow.getElementById('tab-workbench')?.addEventListener('click', () => {
       this.stage = 'workbench';
+    });
+    shadow.getElementById('btn-fullscreen')?.addEventListener('click', () => {
+      this.toggleFullscreen().catch(() => {});
     });
 
     // File input fallback
