@@ -95,6 +95,9 @@ export class CopioScanner extends BaseElement {
   #unsubscribeRepo = null;
   #unsubscribeLicense = null;
   #isOpen = false;
+  #isFullscreen = false;
+  #autoFullscreen = 'auto'; // 'auto' | 'true' | 'false'
+  #userExitedFullscreen = false;
   #stage = 'viewfinder'; // 'viewfinder' | 'workbench'
   #activePageIndex = 0;
   #pageCount = 0;
@@ -163,6 +166,7 @@ export class CopioScanner extends BaseElement {
       'edge-model',
       'auto-crop',
       'auto-capture',
+      'auto-fullscreen',
     ];
   }
 
@@ -191,6 +195,7 @@ export class CopioScanner extends BaseElement {
       if (this.hasAttribute('edge-model')) this.#edgeModel = this.getAttribute('edge-model') === 'classical' ? 'classical' : 'ml';
       if (this.hasAttribute('auto-crop')) this.#autoCrop = this.getAttribute('auto-crop') !== 'false';
       if (this.hasAttribute('auto-capture')) this.#autoCapture = this.getAttribute('auto-capture') !== 'false' && this.getAttribute('auto-capture') !== null;
+      if (this.hasAttribute('auto-fullscreen')) this.#autoFullscreen = this.getAttribute('auto-fullscreen') || 'auto';
       for (const k of ['relay-url', 'signaling-url', 'ice-transport-policy']) {
         if (this.hasAttribute(k)) opts[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = this.getAttribute(k);
       }
@@ -217,6 +222,8 @@ export class CopioScanner extends BaseElement {
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.#onVisibilityChange);
+      document.addEventListener('fullscreenchange', this.#onFullscreenChange);
+      document.addEventListener('keydown', this.#onKeyDown);
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', this.#onPageHide);
@@ -258,6 +265,12 @@ export class CopioScanner extends BaseElement {
   disconnectedCallback() {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.#onVisibilityChange);
+      document.removeEventListener('fullscreenchange', this.#onFullscreenChange);
+      document.removeEventListener('keydown', this.#onKeyDown);
+    }
+    if (this.#isFullscreen) {
+      this.#isFullscreen = false;
+      this.removeAttribute('data-fullscreen');
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.#onPageHide);
@@ -314,6 +327,114 @@ export class CopioScanner extends BaseElement {
   #onPageHide = () => {
     this.#stopCameraStream();
   };
+
+  #nativeFsEl() {
+    if (typeof document === 'undefined') return null;
+    return document.fullscreenElement || /** @type {any} */ (document).webkitFullscreenElement || null;
+  }
+
+  #onFullscreenChange = () => {
+    const isNative = this.#nativeFsEl() === this;
+    if (!isNative && this.#isFullscreen && !this.hasAttribute('data-fullscreen')) {
+      this.#userExitedFullscreen = true;
+    }
+    if (isNative || !this.hasAttribute('data-fullscreen')) {
+      this.#isFullscreen = isNative;
+    }
+    this.#syncFullscreenButton();
+  };
+
+  #onKeyDown = (e) => {
+    if (e.key === 'Escape' && this.hasAttribute('data-fullscreen')) {
+      this.#userExitedFullscreen = true;
+      this.#exitFallbackFullscreen();
+    }
+  };
+
+  #exitFallbackFullscreen() {
+    this.#isFullscreen = false;
+    this.removeAttribute('data-fullscreen');
+    this.#syncFullscreenButton();
+  }
+
+  #syncFullscreenButton() {
+    const btn = this.shadowRoot?.getElementById('btn-fullscreen');
+    if (!btn) return;
+    const active = this.isFullscreen;
+    const label = active ? 'Exit fullscreen' : 'Enter fullscreen';
+    btn.setAttribute('aria-pressed', String(active));
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    const d = active
+      ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'
+      : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7';
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
+  }
+
+  /** @returns {boolean} */
+  get isFullscreen() {
+    return this.#nativeFsEl() === this || this.#isFullscreen || this.hasAttribute('data-fullscreen');
+  }
+
+  /** @returns {Promise<boolean>} */
+  async toggleFullscreen() {
+    if (this.isFullscreen) {
+      this.#userExitedFullscreen = true;
+      if (this.#nativeFsEl() === this) {
+        try {
+          const exit = document.exitFullscreen || /** @type {any} */ (document).webkitExitFullscreen;
+          if (typeof exit === 'function') await exit.call(document);
+        } catch {}
+      }
+      this.#exitFallbackFullscreen();
+      return false;
+    }
+
+    this.#userExitedFullscreen = false;
+    let enteredNative = false;
+    try {
+      const req = this.requestFullscreen || /** @type {any} */ (this).webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        await req.call(this);
+        enteredNative = this.#nativeFsEl() === this;
+      }
+    } catch {}
+
+    this.#isFullscreen = true;
+    if (enteredNative) this.removeAttribute('data-fullscreen');
+    else this.setAttribute('data-fullscreen', 'true');
+    this.#syncFullscreenButton();
+    return true;
+  }
+
+  #shouldAutoFullscreen(trigger) {
+    if (this.#autoFullscreen === 'false' || this.isFullscreen || this.#userExitedFullscreen) return false;
+    if (this.#autoFullscreen === 'true') return true;
+    if (typeof window === 'undefined') return false;
+    if (/** @type {any} */ (window).__WTR_CONFIG__ !== undefined && navigator.webdriver === true) return false;
+
+    const hostRect = this.getBoundingClientRect();
+    const isSmallScreen = window.innerWidth <= 768;
+    const isNotFullViewport = hostRect.height < window.innerHeight * 0.96 || hostRect.width < window.innerWidth * 0.96;
+    if (isSmallScreen && isNotFullViewport) return true;
+
+    if (trigger === 'crop') {
+      const vp = this.shadowRoot?.getElementById('canvas-viewport');
+      const img = /** @type {HTMLImageElement|null} */ (this.shadowRoot?.getElementById('stage-img'));
+      const vpRect = vp?.getBoundingClientRect();
+      if (isSmallScreen && vpRect && (vpRect.height < 340 || vpRect.width < 340)) return true;
+      if (isSmallScreen && img?.naturalWidth && vpRect && (img.naturalWidth > vpRect.width * 2 || img.naturalHeight > vpRect.height * 2)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  #maybeAutoFullscreen(trigger) {
+    if (this.#shouldAutoFullscreen(trigger)) {
+      this.toggleFullscreen().catch(() => {});
+    }
+  }
 
   attributeChangedCallback(name, oldValue, newValue) {
     if (oldValue === newValue || !this.#engine) return;
@@ -404,6 +525,9 @@ export class CopioScanner extends BaseElement {
       case 'auto-capture':
         this.autoCapture = newValue !== 'false' && newValue !== null;
         break;
+      case 'auto-fullscreen':
+        this.#autoFullscreen = newValue || 'auto';
+        break;
     }
   }
 
@@ -447,6 +571,9 @@ export class CopioScanner extends BaseElement {
               <button type="button" class="copio-stage-tab" id="tab-viewfinder" role="tab" aria-selected="true">Camera</button>
               <button type="button" class="copio-stage-tab" id="tab-workbench" role="tab" aria-selected="false">Workbench</button>
             </div>
+            <button type="button" class="copio-fullscreen-btn" id="btn-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
             <slot name="header-actions"></slot>
           </div>
         </header>
@@ -668,6 +795,9 @@ export class CopioScanner extends BaseElement {
     shadow.getElementById('tab-workbench')?.addEventListener('click', () => {
       this.stage = 'workbench';
     });
+    shadow.getElementById('btn-fullscreen')?.addEventListener('click', () => {
+      this.toggleFullscreen().catch(() => {});
+    });
 
     // File input fallback
     const fileInput = shadow.getElementById('internal-file-input');
@@ -685,6 +815,7 @@ export class CopioScanner extends BaseElement {
 
     // Shutter capture button
     shadow.getElementById('btn-shutter')?.addEventListener('click', async () => {
+      this.#maybeAutoFullscreen('camera');
       await this.#handleShutterClick();
     });
 
@@ -692,6 +823,7 @@ export class CopioScanner extends BaseElement {
     shadow.getElementById('camera-feed')?.addEventListener('click', async (e) => {
       if (e.target && /** @type {HTMLElement} */ (e.target).closest('button, input, a, select')) return;
       if (!this.#cameraStream && this.#stage === 'viewfinder') {
+        this.#maybeAutoFullscreen('camera');
         await this.startCamera().catch(() => {});
       }
     });
@@ -720,6 +852,7 @@ export class CopioScanner extends BaseElement {
     });
 
     shadow.getElementById('btn-crop')?.addEventListener('click', async () => {
+      if (!this.#cropMode) this.#maybeAutoFullscreen('crop');
       await this.#toggleCropMode();
     });
 
@@ -784,9 +917,44 @@ export class CopioScanner extends BaseElement {
       if (!mag || !stageImg || !stageImg.complete || !stageImg.naturalWidth) return;
 
       mag.style.display = 'block';
-      mag.style.left = `${(normX * 100).toFixed(2)}%`;
-      mag.style.top = `${(normY * 100).toFixed(2)}%`;
-      mag.style.transform = normY < 0.25 ? 'translate(-50%, 35%)' : 'translate(-50%, -125%)';
+      const wrapper = shadow.getElementById('canvas-wrapper');
+      const viewport = shadow.getElementById('canvas-viewport');
+      const wrapRect = wrapper?.getBoundingClientRect();
+      const vpRect = viewport?.getBoundingClientRect();
+      const magW = mag.offsetWidth || mag.width || 96;
+      const magH = mag.offsetHeight || mag.height || 96;
+
+      if (wrapRect && vpRect && wrapRect.width > 0 && wrapRect.height > 0) {
+        const margin = 6;
+        const cornerPxX = normX * wrapRect.width;
+        const cornerPxY = normY * wrapRect.height;
+
+        const minLeft = vpRect.left - wrapRect.left + margin;
+        const maxLeft = vpRect.right - wrapRect.left - magW - margin;
+        const idealLeft = cornerPxX - magW / 2;
+        const clampedLeft =
+          maxLeft < minLeft
+            ? (minLeft + maxLeft) / 2
+            : Math.min(Math.max(idealLeft, minLeft), maxLeft);
+
+        const minTop = vpRect.top - wrapRect.top + margin;
+        const maxTop = vpRect.bottom - wrapRect.top - magH - margin;
+        const aboveTop = cornerPxY - magH - 28;
+        const belowTop = cornerPxY + 28;
+        const idealTop = aboveTop >= minTop ? aboveTop : belowTop;
+        const clampedTop =
+          maxTop < minTop
+            ? (minTop + maxTop) / 2
+            : Math.min(Math.max(idealTop, minTop), maxTop);
+
+        mag.style.left = `${clampedLeft.toFixed(1)}px`;
+        mag.style.top = `${clampedTop.toFixed(1)}px`;
+        mag.style.transform = 'none';
+      } else {
+        mag.style.left = `${(normX * 100).toFixed(2)}%`;
+        mag.style.top = `${(normY * 100).toFixed(2)}%`;
+        mag.style.transform = normY < 0.25 ? 'translate(-50%, 35%)' : 'translate(-50%, -125%)';
+      }
 
       const mCtx = mag.getContext('2d');
       if (!mCtx) return;
@@ -863,6 +1031,7 @@ export class CopioScanner extends BaseElement {
 
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
     };
 
     const onPointerMove = (e) => {
@@ -894,14 +1063,38 @@ export class CopioScanner extends BaseElement {
           nextQuad[k].y = initialQuad[k].y + clampedDy;
         }
       } else if (activeCorner && nextQuad[activeCorner]) {
-        const nx = Math.min(Math.max(0, initialQuad[activeCorner].x + dx), 1);
-        const ny = Math.min(Math.max(0, initialQuad[activeCorner].y + dy), 1);
-        nextQuad[activeCorner].x = nx;
-        nextQuad[activeCorner].y = ny;
-        updateMagnifier(nx, ny);
+        const targetX = Math.min(Math.max(0, initialQuad[activeCorner].x + dx), 1);
+        const targetY = Math.min(Math.max(0, initialQuad[activeCorner].y + dy), 1);
+        const prevPt = this.#draftQuad?.[activeCorner] || initialQuad[activeCorner];
+        nextQuad[activeCorner] = { x: targetX, y: targetY };
+
+        if (!this.#isConvexQuad(nextQuad)) {
+          // Slide smoothly up to the convex boundary so corners never cross or invert the quad
+          let lo = 0;
+          let hi = 1;
+          for (let step = 0; step < 8; step++) {
+            const mid = (lo + hi) / 2;
+            const probe = cloneQuad(nextQuad);
+            probe[activeCorner] = {
+              x: prevPt.x + (targetX - prevPt.x) * mid,
+              y: prevPt.y + (targetY - prevPt.y) * mid,
+            };
+            if (this.#isConvexQuad(probe)) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+          nextQuad[activeCorner] = {
+            x: prevPt.x + (targetX - prevPt.x) * lo,
+            y: prevPt.y + (targetY - prevPt.y) * lo,
+          };
+        }
+
+        updateMagnifier(nextQuad[activeCorner].x, nextQuad[activeCorner].y);
       }
 
-      this.#draftQuad = nextQuad;
+      this.#draftQuad = this.#clampQuad(nextQuad);
       this.#updateCropBoxUi();
     };
 
@@ -912,6 +1105,7 @@ export class CopioScanner extends BaseElement {
       hideMagnifier();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
     };
 
     quadOutline.addEventListener('pointerdown', onPointerDown);
@@ -920,11 +1114,38 @@ export class CopioScanner extends BaseElement {
     });
   }
 
+  #clampQuad(quad) {
+    const clamp = (v, fallback) => (Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : fallback);
+    return {
+      topLeft: { x: clamp(quad?.topLeft?.x, 0.05), y: clamp(quad?.topLeft?.y, 0.05) },
+      topRight: { x: clamp(quad?.topRight?.x, 0.95), y: clamp(quad?.topRight?.y, 0.05) },
+      bottomRight: { x: clamp(quad?.bottomRight?.x, 0.95), y: clamp(quad?.bottomRight?.y, 0.95) },
+      bottomLeft: { x: clamp(quad?.bottomLeft?.x, 0.05), y: clamp(quad?.bottomLeft?.y, 0.95) },
+    };
+  }
+
+  #isConvexQuad(quad) {
+    const pts = [quad.topLeft, quad.topRight, quad.bottomRight, quad.bottomLeft];
+    const minCross = 0.002;
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % 4];
+      const c = pts[(i + 2) % 4];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      if (!Number.isFinite(cross) || cross <= minCross) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   #updateCropBoxUi() {
     const shadow = this.shadowRoot;
     if (!shadow || !this.#draftQuad) return;
 
-    const { topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl } = this.#draftQuad;
+    const clamped = this.#clampQuad(this.#draftQuad);
+    this.#draftQuad = clamped;
+    const { topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl } = clamped;
     const p = (pt) => `${(pt.x * 100).toFixed(2)},${(pt.y * 100).toFixed(2)}`;
     const ptsStr = `${p(tl)} ${p(tr)} ${p(br)} ${p(bl)}`;
 
@@ -1085,9 +1306,9 @@ export class CopioScanner extends BaseElement {
       const activePage = pages[this.#activePageIndex];
 
       // Card side switcher visibility
+      const isCardGuided = this.aspect === 'card' && this.maxPages === 2;
       const cardSwitcher = shadow.getElementById('card-side-switcher');
       if (cardSwitcher) {
-        const isCardGuided = this.aspect === 'card' && this.maxPages === 2;
         cardSwitcher.style.display = isCardGuided ? 'flex' : 'none';
         const btnFront = shadow.getElementById('btn-card-front');
         const btnBack = shadow.getElementById('btn-card-back');
@@ -1105,6 +1326,7 @@ export class CopioScanner extends BaseElement {
       const viewport = shadow.getElementById('canvas-viewport');
       if (viewport) {
         viewport.classList.toggle('is-cropping', this.#cropMode);
+        viewport.classList.toggle('has-card-switcher', isCardGuided);
       }
 
       // Image in viewport: in crop mode show uncropped original with active rotation and filter (WYSIWYG)
@@ -1162,7 +1384,7 @@ export class CopioScanner extends BaseElement {
             bottomRight: { x: 0.95, y: 0.95 },
             bottomLeft: { x: 0.05, y: 0.95 },
           };
-        this.#draftQuad = quadOriginalToRotated(priorQuad, rot);
+        this.#draftQuad = this.#clampQuad(quadOriginalToRotated(priorQuad, rot));
         this.#updateCropBoxUi();
       } else if (cropLayer) {
         cropLayer.remove();
@@ -1173,7 +1395,11 @@ export class CopioScanner extends BaseElement {
         el.setAttribute('aria-pressed', el.getAttribute('data-filter') === activeFilter ? 'true' : 'false');
       });
 
-      // Crop button text
+      // Crop button text & pressed state
+      const cropBtn = shadow.getElementById('btn-crop');
+      if (cropBtn) {
+        cropBtn.setAttribute('aria-pressed', String(this.#cropMode));
+      }
       const cropBtnLabel = shadow.getElementById('crop-btn-label');
       if (cropBtnLabel) {
         cropBtnLabel.textContent = this.#cropMode ? 'Apply' : 'Crop';

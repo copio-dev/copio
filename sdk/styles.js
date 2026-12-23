@@ -65,6 +65,24 @@ export const scannerCss = `
   color-scheme: dark;
 }
 
+:host([data-fullscreen="true"]),
+:host(:fullscreen) {
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+}
+:host([data-fullscreen="true"]) {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 2147483647 !important;
+}
+:host(:fullscreen) {
+  width: 100% !important;
+  height: 100% !important;
+}
+
 :host([theme="dark"]),
 :host(.copio-theme-dark),
 :host-context([data-theme="dark"]),
@@ -298,6 +316,32 @@ export const scannerCss = `
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
+.copio-fullscreen-btn {
+  appearance: none;
+  border: 1px solid var(--copio-color-border);
+  background: var(--copio-color-bg);
+  color: var(--copio-color-text-muted);
+  min-width: var(--copio-touch-target-min);
+  min-height: var(--copio-touch-target-min);
+  padding: 0;
+  border-radius: var(--copio-radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all var(--copio-transition-fast);
+}
+.copio-fullscreen-btn:hover {
+  background: var(--copio-color-surface-elevated);
+  color: var(--copio-color-text);
+}
+.copio-fullscreen-btn[aria-pressed="true"] {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--copio-color-primary);
+  border-color: var(--copio-color-primary);
+}
+
 /* Touch-Safe Interactive Buttons (>=44px touch invariant) */
 .copio-btn {
   appearance: none;
@@ -361,12 +405,15 @@ export const scannerCss = `
 
 .copio-viewfinder-feed,
 .copio-camera-feed {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 56px 20px 104px 20px;
+  padding: 52px 20px 16px 20px;
   background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d14 75%);
 }
 
@@ -455,8 +502,8 @@ export const scannerCss = `
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 10;
-  overflow: visible;
+  z-index: 6;
+  overflow: hidden;
 }
 .copio-live-quad-polygon {
   fill: rgba(56, 189, 248, 0.18);
@@ -480,6 +527,11 @@ export const scannerCss = `
 }
 .copio-camera-feed.is-detected .copio-live-quad-corner {
   stroke: #22c55e;
+}
+.copio-camera-feed.is-tracking .copio-framing-guide {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--copio-transition-fast);
 }
 .copio-camera-feed.is-tracking .copio-edge-quad {
   opacity: 0.1;
@@ -519,14 +571,23 @@ export const scannerCss = `
 
 /* Top Viewfinder HUD Overlay (Step Pill + Privacy Assurance Badge) */
 .copio-viewfinder-hud-top {
-  position: relative;
-  z-index: 3;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 10px 14px;
   background: linear-gradient(to bottom, rgba(7, 10, 15, 0.85), transparent);
+  pointer-events: none;
+}
+
+.copio-viewfinder-hud-top button,
+.copio-viewfinder-hud-top a {
+  pointer-events: auto;
 }
 
 .copio-step-pill {
@@ -559,7 +620,7 @@ export const scannerCss = `
 /* Shutter Dock (Shadow Part: shutter-dock) */
 .copio-shutter-dock {
   position: relative;
-  z-index: 3;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -673,7 +734,7 @@ export const scannerCss = `
 .copio-stage-canvas,
 .copio-canvas-viewport {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -681,15 +742,20 @@ export const scannerCss = `
   overflow: hidden;
   padding: 16px 20px 44px 20px;
   background: var(--copio-color-stage-bg);
-  min-height: 180px;
+  min-height: 0;
+  min-width: 0;
 }
 
 .copio-canvas-viewport.is-cropping {
-  padding: 24px;
+  padding: calc(var(--copio-crop-handle-hit, 48px) / 2);
 }
 
 .copio-canvas-viewport.has-card-switcher {
   padding-top: 66px;
+}
+
+.copio-canvas-viewport.is-cropping.has-card-switcher {
+  padding-top: calc(64px + var(--copio-crop-handle-hit, 48px) / 2);
 }
 
 /* Card Side Switcher */
@@ -739,6 +805,8 @@ export const scannerCss = `
   justify-content: center;
   max-width: 100%;
   max-height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .copio-stage-canvas img,
@@ -1332,11 +1400,17 @@ export const scannerCss = `
   }
   .copio-stage-canvas,
   .copio-canvas-viewport {
-    min-height: 120px;
+    min-height: 0;
     padding: 12px;
   }
   .copio-canvas-viewport.is-cropping {
-    padding: 20px;
+    padding: calc(var(--copio-crop-handle-hit, 48px) / 2);
+  }
+  .copio-canvas-viewport.has-card-switcher {
+    padding-top: 66px;
+  }
+  .copio-canvas-viewport.is-cropping.has-card-switcher {
+    padding-top: calc(64px + var(--copio-crop-handle-hit, 48px) / 2);
   }
   .copio-filmstrip,
   .copio-filmstrip-bar {
@@ -1403,13 +1477,26 @@ export const scannerCss = `
   .copio-toolbar,
   .copio-controls-dock {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+  }
+  .copio-filter-bar {
+    width: auto;
+    flex: 0 0 auto;
+  }
+  .copio-filter-pill {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    min-height: 36px;
   }
   .copio-toolbar-tools {
     width: auto;
-    flex: 1;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
     gap: 6px;
+    min-width: 0;
   }
   .copio-toolbar-tools .copio-tool-btn {
     flex: 1 1 56px;
@@ -1417,7 +1504,8 @@ export const scannerCss = `
   }
   .copio-toolbar-actions {
     width: auto;
-    min-width: 200px;
+    flex: 0 0 auto;
+    min-width: 160px;
   }
 }
 
