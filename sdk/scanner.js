@@ -415,8 +415,8 @@ export class CopioScanner extends BaseElement {
 
     const hostRect = this.getBoundingClientRect();
     const isSmallScreen = window.innerWidth <= 768;
-    const isBoxedIn = hostRect.height < window.innerHeight * 0.85 || hostRect.width < window.innerWidth * 0.92;
-    if (isSmallScreen && isBoxedIn) return true;
+    const isNotFullViewport = hostRect.height < window.innerHeight * 0.96 || hostRect.width < window.innerWidth * 0.96;
+    if (isSmallScreen && isNotFullViewport) return true;
 
     if (trigger === 'crop') {
       const vp = this.shadowRoot?.getElementById('canvas-viewport');
@@ -815,6 +815,7 @@ export class CopioScanner extends BaseElement {
 
     // Shutter capture button
     shadow.getElementById('btn-shutter')?.addEventListener('click', async () => {
+      this.#maybeAutoFullscreen('camera');
       await this.#handleShutterClick();
     });
 

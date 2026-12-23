@@ -373,5 +373,15 @@ describe('CPO-18: Cropper Overlay Bounds & Scanner Visual Snags', function () {
     cropBtn.click(); // re-open crop
     await new Promise((r) => setTimeout(r, 40));
     expect(scanner.isFullscreen).to.be.false;
+
+    // Also verify shutter click triggers auto-fullscreen when enabled on a fresh scanner
+    const scanner2 = document.createElement('copio-scanner');
+    scanner2.setAttribute('auto-fullscreen', 'true');
+    scanner2.onShutter = () => true;
+    host.appendChild(scanner2);
+    scanner2.shadowRoot.getElementById('btn-shutter').click();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(scanner2.isFullscreen).to.be.true;
+    await scanner2.toggleFullscreen();
   });
 });
