@@ -316,6 +316,11 @@ export const scannerCss = `
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
+.copio-stage-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .copio-fullscreen-btn {
   appearance: none;
   border: 1px solid var(--copio-color-border);

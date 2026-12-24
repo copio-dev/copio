@@ -107,8 +107,10 @@ export class CopioScanner extends BaseElement {
   #undoTimer = null;
   #undoRemaining = 0;
   #commercialNoticeTimer = null;
+  #shutterFlashTimer = null;
   #renderPromise = null;
   #renderDirty = false;
+  #viewVersion = 0;
   #sessionDocId = null;
   #cameraStream = null;
   #wasStreamingBeforeHide = false;
@@ -282,6 +284,8 @@ export class CopioScanner extends BaseElement {
       this.#grabCanvas.height = 0;
       this.#grabCanvas = null;
     }
+    this.#clearShutterFlash();
+    this.#clearWorkbenchDom();
     if (typeof this.#unsubscribeRepo === 'function') {
       this.#unsubscribeRepo();
       this.#unsubscribeRepo = null;
@@ -482,6 +486,7 @@ export class CopioScanner extends BaseElement {
       case 'stage':
         if (newValue === 'viewfinder' || newValue === 'workbench') {
           this.#stage = newValue;
+          this.#clearShutterFlash();
           if (newValue === 'workbench') {
             this.#stopCameraStream();
           }
@@ -569,7 +574,7 @@ export class CopioScanner extends BaseElement {
           <div class="copio-header-actions" part="header-actions">
             <div class="copio-stage-tabs" role="tablist" aria-label="Scanner Stage">
               <button type="button" class="copio-stage-tab" id="tab-viewfinder" role="tab" aria-selected="true">Camera</button>
-              <button type="button" class="copio-stage-tab" id="tab-workbench" role="tab" aria-selected="false">Workbench</button>
+              <button type="button" class="copio-stage-tab" id="tab-workbench" role="tab" aria-selected="false" disabled aria-disabled="true">Workbench</button>
             </div>
             <button type="button" class="copio-fullscreen-btn" id="btn-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" aria-pressed="false">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
@@ -658,7 +663,7 @@ export class CopioScanner extends BaseElement {
               </div>
 
               <div class="copio-canvas-wrapper" id="canvas-wrapper">
-                <img id="stage-img" class="copio-stage-image" alt="Active document page" />
+                <img id="stage-img" class="copio-stage-image" alt="Active document page" style="display:none;" />
               </div>
             </div>
 
@@ -793,6 +798,7 @@ export class CopioScanner extends BaseElement {
       this.stage = 'viewfinder';
     });
     shadow.getElementById('tab-workbench')?.addEventListener('click', () => {
+      if (this.#pageCount === 0) return;
       this.stage = 'workbench';
     });
     shadow.getElementById('btn-fullscreen')?.addEventListener('click', () => {
@@ -1207,11 +1213,90 @@ export class CopioScanner extends BaseElement {
     return this.#renderPromise;
   }
 
+  #clearShutterFlash() {
+    if (this.#shutterFlashTimer) {
+      clearTimeout(this.#shutterFlashTimer);
+      this.#shutterFlashTimer = null;
+    }
+    this.shadowRoot?.getElementById('camera-feed')?.classList.remove('is-shutter-flash');
+  }
+
+  #clearWorkbenchDom() {
+    this.#viewVersion += 1;
+    this.#cropMode = false;
+    this.#draftQuad = null;
+
+    const shadow = this.shadowRoot;
+    if (!shadow) return;
+
+    const stageImg = /** @type {HTMLImageElement|null} */ (shadow.getElementById('stage-img'));
+    if (stageImg) {
+      stageImg.removeAttribute('src');
+      stageImg.style.display = 'none';
+    }
+
+    const magnifier = /** @type {HTMLCanvasElement|null} */ (shadow.getElementById('crop-magnifier'));
+    if (magnifier) {
+      magnifier.width = 0;
+      magnifier.height = 0;
+    }
+
+    const cropLayer = shadow.getElementById('crop-layer');
+    if (cropLayer) {
+      cropLayer.remove();
+    }
+
+    const viewport = shadow.getElementById('canvas-viewport');
+    if (viewport) {
+      viewport.classList.remove('is-cropping', 'has-card-switcher');
+    }
+
+    const cardSwitcher = shadow.getElementById('card-side-switcher');
+    if (cardSwitcher) {
+      cardSwitcher.style.display = 'none';
+    }
+
+    const scrollContainer = shadow.getElementById('filmstrip-scroll');
+    if (scrollContainer) {
+      scrollContainer.innerHTML = '';
+    }
+
+    const cropBtn = shadow.getElementById('btn-crop');
+    if (cropBtn) {
+      cropBtn.setAttribute('aria-pressed', 'false');
+    }
+    const cropBtnLabel = shadow.getElementById('crop-btn-label');
+    if (cropBtnLabel) {
+      cropBtnLabel.textContent = 'Crop';
+    }
+
+    const ocrSheet = shadow.getElementById('ocr-sheet');
+    if (ocrSheet) {
+      ocrSheet.style.display = 'none';
+    }
+    const ocrBody = shadow.getElementById('ocr-body');
+    if (ocrBody) {
+      ocrBody.innerHTML = '';
+    }
+
+    if (this.#pageCount === 0) {
+      const tabWorkbench = /** @type {HTMLButtonElement|null} */ (shadow.getElementById('tab-workbench'));
+      if (tabWorkbench) {
+        tabWorkbench.disabled = true;
+        tabWorkbench.setAttribute('aria-disabled', 'true');
+      }
+    }
+  }
+
   async #doSyncView() {
     if (!this.shadowRoot) return;
+    const viewVersion = this.#viewVersion;
 
     try {
       const pages = await this.getPages();
+      if (viewVersion !== this.#viewVersion) {
+        return;
+      }
       this.#pageCount = pages.length;
       const shadow = this.shadowRoot;
 
@@ -1223,9 +1308,14 @@ export class CopioScanner extends BaseElement {
 
       // Update tabs
       const tabViewfinder = shadow.getElementById('tab-viewfinder');
-      const tabWorkbench = shadow.getElementById('tab-workbench');
+      const tabWorkbench = /** @type {HTMLButtonElement|null} */ (shadow.getElementById('tab-workbench'));
       if (tabViewfinder) tabViewfinder.setAttribute('aria-selected', String(this.#stage === 'viewfinder'));
-      if (tabWorkbench) tabWorkbench.setAttribute('aria-selected', String(this.#stage === 'workbench'));
+      if (tabWorkbench) {
+        const hasPages = pages.length > 0;
+        tabWorkbench.disabled = !hasPages;
+        tabWorkbench.setAttribute('aria-disabled', String(!hasPages));
+        tabWorkbench.setAttribute('aria-selected', String(this.#stage === 'workbench'));
+      }
 
       // Viewfinder vs Workbench display
       const vfSection = shadow.getElementById('viewfinder-section');
@@ -1294,6 +1384,7 @@ export class CopioScanner extends BaseElement {
 
       // Workbench view sync
       if (pages.length === 0) {
+        this.#clearWorkbenchDom();
         if (this.#stage === 'workbench') {
           this.stage = 'viewfinder';
         }
@@ -1332,6 +1423,7 @@ export class CopioScanner extends BaseElement {
       // Image in viewport: in crop mode show uncropped original with active rotation and filter (WYSIWYG)
       const stageImg = /** @type {HTMLImageElement|null} */ (shadow.getElementById('stage-img'));
       if (stageImg) {
+        let nextSrc = '';
         if (this.#cropMode) {
           const rot = activePage.edits?.rotate || 0;
           const filter = activePage.edits?.filter || 'none';
@@ -1340,12 +1432,23 @@ export class CopioScanner extends BaseElement {
             const preview = this.#engine
               ? await this.#engine.renderEdits(originalSrc, { rotate: rot, filter })
               : originalSrc;
-            stageImg.src = preview || originalSrc;
+            if (viewVersion !== this.#viewVersion || this.#renderDirty) {
+              return;
+            }
+            nextSrc = preview || originalSrc;
           } else {
-            stageImg.src = originalSrc;
+            nextSrc = originalSrc;
           }
         } else {
-          stageImg.src = activePage.src || activePage.originalSrc || '';
+          nextSrc = activePage.src || activePage.originalSrc || '';
+        }
+
+        if (nextSrc) {
+          stageImg.style.display = '';
+          stageImg.src = nextSrc;
+        } else {
+          stageImg.removeAttribute('src');
+          stageImg.style.display = 'none';
         }
       }
 
@@ -1944,9 +2047,13 @@ export class CopioScanner extends BaseElement {
     if (this.#cameraStream && videoEl) {
       const cameraFeed = shadow?.getElementById('camera-feed');
       if (cameraFeed) {
-        cameraFeed.classList.remove('is-shutter-flash');
+        this.#clearShutterFlash();
         void cameraFeed.offsetWidth;
         cameraFeed.classList.add('is-shutter-flash');
+        this.#shutterFlashTimer = setTimeout(() => {
+          this.#shutterFlashTimer = null;
+          cameraFeed.classList.remove('is-shutter-flash');
+        }, 200);
       }
 
       // Cache current live tracked quad at snapshot time
@@ -2198,6 +2305,8 @@ export class CopioScanner extends BaseElement {
 
     const deletedPageId = activePage.id;
     await this.#engine.deletePage(this.#targetDocId, deletedPageId);
+    this.#pageCount = Math.max(0, pages.length - 1);
+    this.#clearWorkbenchDom();
 
     this.dispatch(COPIO_EVENTS.PAGE_REMOVED, {
       pageId: deletedPageId,
@@ -2830,6 +2939,7 @@ export class CopioScanner extends BaseElement {
   set stage(val) {
     if (val === 'viewfinder' || val === 'workbench') {
       this.#stage = val;
+      this.#clearShutterFlash();
       if (val === 'workbench') {
         this.#stopCameraStream();
       }
@@ -3201,6 +3311,7 @@ export class CopioScanner extends BaseElement {
       if (existingPages.length > 0) {
         if (this.mode === 'single' && this.maxPages <= 1) {
           // Single-page mode: replace the current page when a new file is uploaded/captured
+          this.#clearWorkbenchDom();
           await this.#engine.clear(this.#targetDocId);
         } else if (this.#retaking || (this.maxPages > 0 && existingPages.length >= this.maxPages)) {
           // Retaking active page or replacing active slot when at maxPages capacity
@@ -3208,6 +3319,7 @@ export class CopioScanner extends BaseElement {
           const pageToReplace = existingPages[targetIdx];
           if (pageToReplace) {
             replaceIndex = targetIdx;
+            this.#clearWorkbenchDom();
             await this.#engine.deletePage(this.#targetDocId, pageToReplace.id);
           }
         }
@@ -3287,10 +3399,18 @@ export class CopioScanner extends BaseElement {
 
   async clear() {
     this.#stopCameraStream();
+    if (this.#undoTimer) {
+      clearInterval(this.#undoTimer);
+      this.#undoTimer = null;
+    }
+    const toastRegion = this.shadowRoot?.getElementById('toast-region');
+    if (toastRegion) {
+      toastRegion.innerHTML = '';
+    }
     this.#activePageIndex = 0;
     this.#pageCount = 0;
     this.#retaking = false;
-    this.#cropMode = false;
+    this.#clearWorkbenchDom();
     await this.#engine.clear(this.#targetDocId);
     this.dispatch(COPIO_EVENTS.PAGES_CHANGED, {
       pages: [],
