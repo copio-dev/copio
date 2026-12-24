@@ -19,15 +19,18 @@ Whenever you complete a ticket:
 
 ## `/goal` Execution Mode: Single Ticket (Default) vs. Continuous Loop
 When invoked via `/goal`:
-1. **Loop Trigger Check**:
+1. **Sync `master` on Startup**:
+   - Check for an active, **open** (unmerged) `feature/CPO-*` PR (`gh pr list`).
+   - If no open `feature/CPO-*` PR is being resumed (including when the currently checked-out feature branch has already been merged), switch to `master` and run `git pull origin master` before picking the next ticket and creating a fresh `feature/<TICKET-ID>` branch.
+2. **Loop Trigger Check**:
    - Inspect whether the user's prompt explicitly requests a loop (e.g. contains `loop`, `--loop`, `-l`, `continuous`, or common typos like `lopp`).
-2. **Single-Ticket Mode (Default — when no loop trigger is present)**:
+3. **Single-Ticket Mode (Default — when no loop trigger is present)**:
    - Target: Resume active `feature/CPO-*` branch/PR if already open, or pick the next unblocked `Todo` issue from Linear (`Copio` team, excluding `owner:ed`), or the specific ticket if passed (e.g. `/goal CPO-2`).
    - Move the Linear issue to `In Progress`.
    - Execute the **Ticket Completion & PR Workflow** above.
    - Once the PR is open and verified green (CI passed and Cloudflare Pages Preview URL reported), ensure the Linear issue is in `In Review`, declare completion with `<!-- GOAL_COMPLETE -->`, and **STOP immediately**.
    - **DO NOT** enter a polling loop for PR merge and **DO NOT** pick subsequent tickets.
-3. **Continuous Loop Mode (ONLY when loop trigger is present)**:
+4. **Continuous Loop Mode (ONLY when loop trigger is present)**:
    - Perform the Single-Ticket workflow for the active or next ticket.
    - After opening the PR and verifying CI and the preview URL, do not stop.
    - Poll every 3 minutes for:
