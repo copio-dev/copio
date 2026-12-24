@@ -654,4 +654,140 @@ describe('CPO-034: <copio-scanner> Embeddable Custom Element', () => {
       }
     });
   });
+
+  describe('CPO-20: Workbench Cleanup on Delete & Stage Switching', () => {
+    it('clears #stage-img, filmstrip, crop overlay, and OCR sheet on delete so toggling camera ↔ workbench never flashes the deleted image', async () => {
+      const scanner = document.createElement('copio-scanner');
+      scanner.setAttribute('mode', 'single');
+      fixtureContainer.appendChild(scanner);
+
+      const file = await createTestImageFile('to-delete.png', 100, 140, '#dc2626');
+      await scanner.addFiles([file]);
+
+      const shadow = scanner.shadowRoot;
+      const stageImg = shadow.querySelector('#stage-img');
+      const filmstripScroll = shadow.querySelector('#filmstrip-scroll');
+      const btnCrop = shadow.querySelector('#btn-crop');
+      const btnDelete = shadow.querySelector('#btn-delete');
+      const tabWorkbench = shadow.querySelector('#tab-workbench');
+      const tabViewfinder = shadow.querySelector('#tab-viewfinder');
+
+      expect(scanner.stage).to.equal('workbench');
+      expect(stageImg.getAttribute('src')).to.be.a('string').and.not.be.empty;
+      expect(stageImg.style.display).to.not.equal('none');
+      expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(1);
+
+      // Enter crop mode so #crop-layer and #crop-magnifier are mounted
+      btnCrop.click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(shadow.querySelector('#crop-layer')).to.exist;
+
+      // Simulate open OCR sheet
+      const ocrSheet = shadow.querySelector('#ocr-sheet');
+      const ocrBody = shadow.querySelector('#ocr-body');
+      ocrSheet.style.display = 'block';
+      ocrBody.textContent = 'Stale OCR text';
+
+      // Delete the only page
+      btnDelete.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+
+      // Automatically returned to viewfinder and all workbench DOM cleared
+      expect(scanner.stage).to.equal('viewfinder');
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+      expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(0);
+      expect(shadow.querySelector('#crop-layer')).to.be.null;
+      expect(ocrSheet.style.display).to.equal('none');
+      expect(ocrBody.innerHTML).to.equal('');
+
+      // Synchronously switch to workbench tab (camera → workbench) — deleted image must NOT be present even for 1 frame
+      tabWorkbench.click();
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+      expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(0);
+      expect(shadow.querySelector('#crop-layer')).to.be.null;
+
+      // After async syncView settles, scanner redirects back to viewfinder and stays clean
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(scanner.stage).to.equal('viewfinder');
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+
+      // Toggle viewfinder → workbench again via property
+      tabViewfinder.click();
+      scanner.stage = 'workbench';
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+    });
+
+    it('restores #stage-img visibility and filmstrip cleanly when Undo is clicked after deleting the last page', async () => {
+      const scanner = document.createElement('copio-scanner');
+      scanner.setAttribute('mode', 'single');
+      fixtureContainer.appendChild(scanner);
+
+      const file = await createTestImageFile('undo-restore.png', 100, 140, '#16a34a');
+      await scanner.addFiles([file]);
+
+      const shadow = scanner.shadowRoot;
+      const stageImg = shadow.querySelector('#stage-img');
+      const btnDelete = shadow.querySelector('#btn-delete');
+
+      btnDelete.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+
+      expect(scanner.stage).to.equal('viewfinder');
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+
+      // Click Undo in the toast
+      const btnUndo = shadow.querySelector('#btn-toast-undo');
+      expect(btnUndo).to.exist;
+      btnUndo.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+
+      const pages = await scanner.getPages();
+      expect(pages.length).to.equal(1);
+      expect(stageImg.getAttribute('src')).to.be.a('string').and.not.be.empty;
+      expect(stageImg.style.display).to.not.equal('none');
+      expect(shadow.querySelectorAll('#filmstrip-scroll .copio-thumb-img').length).to.equal(1);
+    });
+
+    it('clears workbench DOM on clear() and when deleting remaining pages in batch mode', async () => {
+      const scanner = document.createElement('copio-scanner');
+      scanner.setAttribute('mode', 'batch');
+      fixtureContainer.appendChild(scanner);
+
+      const file1 = await createTestImageFile('batch-1.png', 90, 120, '#2563eb');
+      const file2 = await createTestImageFile('batch-2.png', 90, 120, '#f59e0b');
+      await scanner.addFiles([file1, file2]);
+      scanner.stage = 'workbench';
+      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      const shadow = scanner.shadowRoot;
+      const stageImg = shadow.querySelector('#stage-img');
+      const filmstripScroll = shadow.querySelector('#filmstrip-scroll');
+      const btnDelete = shadow.querySelector('#btn-delete');
+
+      const pagesBefore = await scanner.getPages();
+      expect(pagesBefore.length).to.equal(2);
+      const deletedPageSrc = stageImg.getAttribute('src');
+
+      // Delete active page (page 2) -> switches to page 1 cleanly
+      btnDelete.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+
+      expect(scanner.stage).to.equal('workbench');
+      expect(stageImg.getAttribute('src')).to.be.a('string').and.not.equal(deletedPageSrc);
+      expect(stageImg.style.display).to.not.equal('none');
+      expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(1);
+
+      // clear() wipes remaining page and workbench DOM
+      await scanner.clear();
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+      expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(0);
+      expect(shadow.querySelector('#crop-layer')).to.be.null;
+    });
+  });
 });
