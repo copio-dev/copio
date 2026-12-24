@@ -16,8 +16,8 @@ If your project or company is unable to comply with the copyleft obligations of 
    - Includes managed access and monthly bandwidth quota for the **Copio Relay** TURN / signaling service for reliable Phone-to-Desktop Handoff (`<copio-handoff>`) across enterprise firewalls and mobile networks.
 4. **Commercial Features**
    - Access to advanced commercial features (e.g. searchable PDF with invisible OCR text layer, multi-page export optimizations).
-5. **Standard Enterprise Terms & Support**
-   - Commercial warranty, indemnification, and priority developer support.
+5. **Priority Developer Support & Enterprise Terms**
+   - Priority developer support for commercial licensees; custom Enterprise agreements (SLAs, procurement paperwork, and negotiated terms) are available for Enterprise tier customers.
 
 ---
 
