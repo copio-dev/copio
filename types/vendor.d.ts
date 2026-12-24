@@ -23,14 +23,6 @@ declare module '*/tinybase-persister-indexed-db.js' {
   export function createIndexedDbPersister(store: any, dbName: string): any;
 }
 
-declare module '*/sortable.esm.js' {
-  export default class Sortable {
-    static create(el: HTMLElement, options?: any): Sortable;
-    static get(el: HTMLElement): Sortable | undefined;
-    destroy(): void;
-  }
-}
-
 declare module '*/cropper.js' {
   export default class Cropper {
     constructor(element: HTMLImageElement, options?: any);

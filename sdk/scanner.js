@@ -20,6 +20,45 @@ import { getFeatureLabel, LICENSE_UPGRADE_URL } from './license.js';
 import { setAssetBase } from '../js/utils/module-loader.js';
 
 const COPIO_SITE_URL = 'https://copio.dev';
+
+/**
+ * Create a DOM element with optional className and textContent (XSS-safe).
+ * @param {string} tag
+ * @param {string} [className]
+ * @param {string} [text]
+ * @returns {HTMLElement}
+ */
+function createEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/**
+ * Validate that an image source URL uses a safe scheme (blob:, data:image/, http:, https:, or relative).
+ * @param {unknown} rawUrl
+ * @returns {string}
+ */
+function sanitizeImageUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const t = rawUrl.trim();
+  return /^(blob:|data:image\/(png|jpe?g|webp|gif|bmp|avif);base64,|https?:\/\/|\/|\.\/|\.\.\/)/i.test(t) ? t : '';
+}
+
+/**
+ * Validate that an external link URL uses http: or https:, falling back safely otherwise.
+ * @param {unknown} rawUrl
+ * @param {string} fallback
+ * @returns {string}
+ */
+function sanitizeHttpUrl(rawUrl, fallback) {
+  try {
+    const p = new URL(String(rawUrl || '').trim());
+    if (p.protocol === 'https:' || p.protocol === 'http:') return p.href;
+  } catch {}
+  return fallback;
+}
 import { notify, setContainer, getContainer } from '../js/services/notify.js';
 import { scannerCss, getScannerStyleSheet, adoptScannerStyles } from './styles.js';
 import {
@@ -1548,40 +1587,41 @@ export class CopioScanner extends BaseElement {
     const scrollContainer = shadow.getElementById('filmstrip-scroll');
     if (!scrollContainer) return;
 
-    scrollContainer.innerHTML = '';
+    scrollContainer.replaceChildren();
     pages.forEach((page, idx) => {
-      const item = document.createElement('div');
-      item.className = `copio-filmstrip-item ${idx === this.#activePageIndex ? 'is-active' : ''}`;
+      const item = createEl('div', `copio-filmstrip-item ${idx === this.#activePageIndex ? 'is-active' : ''}`);
       item.setAttribute('data-index', String(idx));
 
-      item.innerHTML = `
-        <div class="copio-thumb-container">
-          <img src="${page.src || page.originalSrc}" alt="Page ${idx + 1}" class="copio-thumb-img" />
-          <span class="copio-thumb-num">${idx + 1}</span>
-        </div>
-        ${this.mode === 'batch' ? `
-          <div class="copio-thumb-reorder">
-            <button type="button" class="copio-reorder-btn move-left" title="Move Left" ${idx === 0 ? 'disabled' : ''}>◀</button>
-            <button type="button" class="copio-reorder-btn move-right" title="Move Right" ${idx === pages.length - 1 ? 'disabled' : ''}>▶</button>
-          </div>
-        ` : ''}
-      `;
-
-      item.querySelector('.copio-thumb-container')?.addEventListener('click', () => {
+      const thumb = createEl('div', 'copio-thumb-container');
+      const img = /** @type {HTMLImageElement} */ (createEl('img', 'copio-thumb-img'));
+      const safeSrc = sanitizeImageUrl(page.src || page.originalSrc);
+      if (safeSrc) img.src = safeSrc;
+      img.alt = `Page ${idx + 1}`;
+      thumb.append(img, createEl('span', 'copio-thumb-num', String(idx + 1)));
+      thumb.addEventListener('click', () => {
         this.#activePageIndex = idx;
         this.#cropMode = false;
         this.#syncView();
       });
+      item.appendChild(thumb);
 
       if (this.mode === 'batch') {
-        item.querySelector('.move-left')?.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          await this.#movePage(idx, idx - 1);
-        });
-        item.querySelector('.move-right')?.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          await this.#movePage(idx, idx + 1);
-        });
+        const reorder = createEl('div', 'copio-thumb-reorder');
+        for (const [cls, title, label, disabled, delta] of [
+          ['move-left', 'Move Left', '◀', idx === 0, -1],
+          ['move-right', 'Move Right', '▶', idx === pages.length - 1, 1],
+        ]) {
+          const btn = /** @type {HTMLButtonElement} */ (createEl('button', `copio-reorder-btn ${cls}`, String(label)));
+          btn.type = 'button';
+          btn.title = String(title);
+          btn.disabled = Boolean(disabled);
+          btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            await this.#movePage(idx, idx + Number(delta));
+          });
+          reorder.appendChild(btn);
+        }
+        item.appendChild(reorder);
       }
 
       scrollContainer.appendChild(item);
@@ -1617,10 +1657,9 @@ export class CopioScanner extends BaseElement {
     const toastRegion = shadow?.getElementById('toast-region');
     if (!toastRegion) return;
 
-    const toastEl = document.createElement('div');
-    toastEl.className = `copio-toast copio-toast-${variant}`;
+    const toastEl = createEl('div', `copio-toast copio-toast-${variant}`);
     toastEl.setAttribute('role', 'alert');
-    toastEl.innerHTML = `<span class="copio-toast-msg">${message}</span>`;
+    toastEl.appendChild(createEl('span', 'copio-toast-msg', String(message ?? '')));
     toastRegion.appendChild(toastEl);
 
     setTimeout(() => {
@@ -2221,32 +2260,42 @@ export class CopioScanner extends BaseElement {
     }
 
     const label = getFeatureLabel(featureName);
-    const upgradeUrl = this.#engine?.licenseManager?.getUpgradeUrl() || LICENSE_UPGRADE_URL;
+    const upgradeUrl = sanitizeHttpUrl(this.#engine?.licenseManager?.getUpgradeUrl(), LICENSE_UPGRADE_URL);
 
-    toastRegion.innerHTML = `
-      <div class="copio-toast copio-toast-commercial" data-commercial-notice="true" data-feature="${featureName}" role="status">
-        <span class="copio-toast-commercial-text">
-          <strong>${label}</strong> requires Copio Commercial
-        </span>
-        <span class="copio-toast-commercial-actions">
-          <a class="copio-btn-toast-upgrade" href="${upgradeUrl}" target="_blank" rel="noopener noreferrer">Upgrade &rarr;</a>
-          <button type="button" class="copio-btn-toast-dismiss" id="btn-toast-commercial-dismiss" aria-label="Dismiss">&times;</button>
-        </span>
-      </div>
-    `;
+    const toast = createEl('div', 'copio-toast copio-toast-commercial');
+    toast.dataset.commercialNotice = 'true';
+    toast.dataset.feature = String(featureName ?? '');
+    toast.setAttribute('role', 'status');
 
-    shadow.getElementById('btn-toast-commercial-dismiss')?.addEventListener('click', () => {
+    const textSpan = createEl('span', 'copio-toast-commercial-text');
+    textSpan.append(createEl('strong', '', label), document.createTextNode(' requires Copio Commercial'));
+
+    const actionsSpan = createEl('span', 'copio-toast-commercial-actions');
+    const upgradeLink = /** @type {HTMLAnchorElement} */ (createEl('a', 'copio-btn-toast-upgrade', 'Upgrade →'));
+    upgradeLink.href = upgradeUrl;
+    upgradeLink.target = '_blank';
+    upgradeLink.rel = 'noopener noreferrer';
+
+    const dismissBtn = /** @type {HTMLButtonElement} */ (createEl('button', 'copio-btn-toast-dismiss', '×'));
+    dismissBtn.type = 'button';
+    dismissBtn.id = 'btn-toast-commercial-dismiss';
+    dismissBtn.setAttribute('aria-label', 'Dismiss');
+    dismissBtn.addEventListener('click', () => {
       if (this.#commercialNoticeTimer) {
         clearTimeout(this.#commercialNoticeTimer);
         this.#commercialNoticeTimer = null;
       }
-      toastRegion.innerHTML = '';
+      toastRegion.replaceChildren();
     });
+
+    actionsSpan.append(upgradeLink, dismissBtn);
+    toast.append(textSpan, actionsSpan);
+    toastRegion.replaceChildren(toast);
 
     this.#commercialNoticeTimer = setTimeout(() => {
       this.#commercialNoticeTimer = null;
       if (toastRegion.querySelector('[data-commercial-notice="true"]')) {
-        toastRegion.innerHTML = '';
+        toastRegion.replaceChildren();
       }
     }, 6000);
   }
@@ -2333,22 +2382,19 @@ export class CopioScanner extends BaseElement {
 
     this.#undoRemaining = 5;
     const renderToast = () => {
-      toastRegion.innerHTML = `
-        <div class="copio-toast copio-toast-undo">
-          <span>Page deleted</span>
-          <button type="button" class="copio-btn-toast-undo" id="btn-toast-undo">
-            Undo (${this.#undoRemaining}s)
-          </button>
-        </div>
-      `;
-
-      shadow.getElementById('btn-toast-undo')?.addEventListener('click', async () => {
+      const toast = createEl('div', 'copio-toast copio-toast-undo');
+      const undoBtn = /** @type {HTMLButtonElement} */ (createEl('button', 'copio-btn-toast-undo', `Undo (${this.#undoRemaining}s)`));
+      undoBtn.type = 'button';
+      undoBtn.id = 'btn-toast-undo';
+      undoBtn.addEventListener('click', async () => {
         clearInterval(this.#undoTimer);
         this.#undoTimer = null;
-        toastRegion.innerHTML = '';
+        toastRegion.replaceChildren();
         await this.#engine.undo(this.#targetDocId);
         await this.#syncView();
       });
+      toast.append(createEl('span', '', 'Page deleted'), undoBtn);
+      toastRegion.replaceChildren(toast);
     };
 
     renderToast();
@@ -2357,7 +2403,7 @@ export class CopioScanner extends BaseElement {
       if (this.#undoRemaining <= 0) {
         clearInterval(this.#undoTimer);
         this.#undoTimer = null;
-        toastRegion.innerHTML = '';
+        toastRegion.replaceChildren();
       } else {
         renderToast();
       }
@@ -2381,7 +2427,7 @@ export class CopioScanner extends BaseElement {
     if (!sheet || !body) return;
 
     sheet.style.display = 'block';
-    body.innerHTML = `<p class="copio-ocr-loading">Recognizing text...</p>`;
+    body.replaceChildren(createEl('p', 'copio-ocr-loading', 'Recognizing text...'));
 
     try {
       const pages = await this.getPages();
@@ -2391,16 +2437,13 @@ export class CopioScanner extends BaseElement {
       const rawConf = result.averageConfidence || 0;
       const confPct = rawConf <= 1 && rawConf > 0 ? Math.round(rawConf * 100) : Math.round(rawConf);
 
-      body.innerHTML = `
-        <div class="copio-ocr-content">
-          <pre class="copio-ocr-text">${result.text || 'No text detected.'}</pre>
-          <div class="copio-ocr-meta">
-            <span>Confidence: ${confPct}%</span>
-          </div>
-        </div>
-      `;
+      const contentDiv = createEl('div', 'copio-ocr-content');
+      const metaDiv = createEl('div', 'copio-ocr-meta');
+      metaDiv.appendChild(createEl('span', '', `Confidence: ${confPct}%`));
+      contentDiv.append(createEl('pre', 'copio-ocr-text', result.text || 'No text detected.'), metaDiv);
+      body.replaceChildren(contentDiv);
     } catch (err) {
-      body.innerHTML = `<p class="copio-ocr-error">OCR recognition failed: ${err.message}</p>`;
+      body.replaceChildren(createEl('p', 'copio-ocr-error', `OCR recognition failed: ${err?.message || 'Unknown error'}`));
     }
   }
 

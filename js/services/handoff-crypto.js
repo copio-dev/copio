@@ -176,6 +176,9 @@ export async function encryptPayload(aesKey, plaintext) {
 export async function decryptPayload(aesKey, iv, ciphertext) {
   const subtle = globalThis.crypto.subtle;
   const ivBytes = typeof iv === 'string' ? base64UrlToBytes(iv) : iv;
+  if (!(ivBytes instanceof Uint8Array) || ivBytes.length !== IV_LENGTH_BYTES) {
+    throw new Error(`Invalid AES-GCM IV length: expected ${IV_LENGTH_BYTES} bytes`);
+  }
   const cipherBytes = typeof ciphertext === 'string' ? base64UrlToBytes(ciphertext) : ciphertext;
 
   const decrypted = await subtle.decrypt(
@@ -198,7 +201,12 @@ export async function decryptJsonPayload(aesKey, iv, ciphertext) {
   const bytes = await decryptPayload(aesKey, iv, ciphertext);
   const text = new TextDecoder().decode(bytes);
   try {
-    return JSON.parse(text);
+    return JSON.parse(text, (key, value) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return undefined;
+      }
+      return value;
+    });
   } catch {
     return text;
   }

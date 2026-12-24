@@ -38,6 +38,7 @@ export const LICENSE_PUBLIC_KEYS = Object.freeze({
 const ED25519_ALGORITHM = Object.freeze({ name: 'Ed25519' });
 const ED25519_PUBLIC_KEY_BYTES = 32;
 const ED25519_SIGNATURE_BYTES = 64;
+const MAX_LICENSE_TOKEN_LENGTH = 16384;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 const ISO_DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -290,6 +291,9 @@ export function parseLicenseToken(token) {
   }
 
   const trimmed = token.trim();
+  if (trimmed.length > MAX_LICENSE_TOKEN_LENGTH) {
+    return { ok: false, code: 'malformed', reason: 'Licence key exceeds maximum supported length' };
+  }
   const parts = trimmed.split('.');
   if (parts.length !== 3) {
     return { ok: false, code: 'malformed', reason: 'Licence key must have 3 dot-separated segments' };
@@ -315,7 +319,12 @@ export function parseLicenseToken(token) {
 
   let rawPayload;
   try {
-    rawPayload = JSON.parse(textDecoder.decode(payloadBytes));
+    rawPayload = JSON.parse(textDecoder.decode(payloadBytes), (key, value) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return undefined;
+      }
+      return value;
+    });
   } catch {
     return { ok: false, code: 'malformed', reason: 'Licence key payload is not valid UTF-8 JSON' };
   }

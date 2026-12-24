@@ -11,6 +11,36 @@ import { LicenseManager } from './license.js';
 import { loadQrCode } from '../js/utils/module-loader.js';
 
 const COPIO_SITE_URL = 'https://copio.dev';
+
+/**
+ * Escape untrusted text for safe HTML interpolation.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Validate that an image source URL uses a safe scheme (blob:, data:image/, http:, https:, or relative).
+ * @param {unknown} rawUrl
+ * @returns {string}
+ */
+function sanitizeImageUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (/^blob:/i.test(trimmed)) return trimmed;
+  if (/^data:image\/(png|jpe?g|webp|gif|bmp|avif);base64,/i.test(trimmed)) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(\/|\.\/|\.\.\/)/.test(trimmed)) return trimmed;
+  return '';
+}
 import {
   HandoffSession,
   LoopbackTransport,
@@ -1061,7 +1091,7 @@ export class CopioHandoff extends BaseElement {
           </svg>
         </div>
         <h2 class="copio-handoff-title">Connection Error</h2>
-        <p class="copio-handoff-desc">${this.#errorMessage || 'Unable to establish secure peer connection.'}</p>
+        <p class="copio-handoff-desc">${escapeHtml(this.#errorMessage || 'Unable to establish secure peer connection.')}</p>
       </div>
 
       <button class="copio-handoff-btn copio-handoff-btn-primary copio-handoff-retry-btn" type="button">
@@ -1079,12 +1109,17 @@ export class CopioHandoff extends BaseElement {
       return '';
     }
 
-    const cards = this.#pages.map((p, idx) => `
-      <div class="copio-handoff-thumb-card" data-page-id="${p.id}">
-        ${p.src ? `<img class="copio-handoff-thumb-img" src="${p.src}" alt="${p.label || `Page ${idx + 1}`}">` : ''}
+    const cards = this.#pages.map((p, idx) => {
+      const safeSrc = sanitizeImageUrl(p.src);
+      const safeId = escapeHtml(p.id ?? '');
+      const safeAlt = escapeHtml(p.label || `Page ${idx + 1}`);
+      return `
+      <div class="copio-handoff-thumb-card" data-page-id="${safeId}">
+        ${safeSrc ? `<img class="copio-handoff-thumb-img" src="${escapeHtml(safeSrc)}" alt="${safeAlt}">` : ''}
         <span class="copio-handoff-thumb-label">P${idx + 1}</span>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     const shimmerCard = showShimmerPlaceholder
       ? `

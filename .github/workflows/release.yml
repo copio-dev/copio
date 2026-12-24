@@ -31,10 +31,23 @@ jobs:
       - name: Run full CI check
         run: npm run check:ci
 
+      - name: Audit dependencies (high/critical)
+        run: npm audit --audit-level=high
+
       - name: Publish to npm with provenance
         run: npm publish --provenance --access public
 
-      - name: Create GitHub Release
-        run: gh release create "${{ github.ref_name }}" --generate-notes
+      - name: Create GitHub Release with SRI manifest
+        run: |
+          CDN_SRI=$(node -e "const m = require('./dist/sri.json'); console.log(m.files['dist/cdn.js'].sha384);")
+          gh release create "${{ github.ref_name }}" dist/sri.json \
+            --generate-notes \
+            --notes "### Subresource Integrity (SRI) for \`dist/cdn.js\`
+
+          \`\`\`html
+          <script type=\"module\" src=\"https://unpkg.com/@copio/sdk@${{ github.ref_name }}/dist/cdn.js\" integrity=\"${CDN_SRI}\" crossorigin=\"anonymous\"></script>
+          \`\`\`
+
+          Full hashes are attached in \`sri.json\` and included in \`@copio/sdk/dist/sri.json\`. Published with npm provenance attestations."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
