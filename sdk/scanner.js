@@ -107,6 +107,7 @@ export class CopioScanner extends BaseElement {
   #undoTimer = null;
   #undoRemaining = 0;
   #commercialNoticeTimer = null;
+  #shutterFlashTimer = null;
   #renderPromise = null;
   #renderDirty = false;
   #viewVersion = 0;
@@ -283,6 +284,7 @@ export class CopioScanner extends BaseElement {
       this.#grabCanvas.height = 0;
       this.#grabCanvas = null;
     }
+    this.#clearShutterFlash();
     this.#clearWorkbenchDom();
     if (typeof this.#unsubscribeRepo === 'function') {
       this.#unsubscribeRepo();
@@ -484,6 +486,7 @@ export class CopioScanner extends BaseElement {
       case 'stage':
         if (newValue === 'viewfinder' || newValue === 'workbench') {
           this.#stage = newValue;
+          this.#clearShutterFlash();
           if (newValue === 'workbench') {
             this.#stopCameraStream();
           }
@@ -571,7 +574,7 @@ export class CopioScanner extends BaseElement {
           <div class="copio-header-actions" part="header-actions">
             <div class="copio-stage-tabs" role="tablist" aria-label="Scanner Stage">
               <button type="button" class="copio-stage-tab" id="tab-viewfinder" role="tab" aria-selected="true">Camera</button>
-              <button type="button" class="copio-stage-tab" id="tab-workbench" role="tab" aria-selected="false">Workbench</button>
+              <button type="button" class="copio-stage-tab" id="tab-workbench" role="tab" aria-selected="false" disabled aria-disabled="true">Workbench</button>
             </div>
             <button type="button" class="copio-fullscreen-btn" id="btn-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" aria-pressed="false">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
@@ -795,6 +798,7 @@ export class CopioScanner extends BaseElement {
       this.stage = 'viewfinder';
     });
     shadow.getElementById('tab-workbench')?.addEventListener('click', () => {
+      if (this.#pageCount === 0) return;
       this.stage = 'workbench';
     });
     shadow.getElementById('btn-fullscreen')?.addEventListener('click', () => {
@@ -1209,6 +1213,14 @@ export class CopioScanner extends BaseElement {
     return this.#renderPromise;
   }
 
+  #clearShutterFlash() {
+    if (this.#shutterFlashTimer) {
+      clearTimeout(this.#shutterFlashTimer);
+      this.#shutterFlashTimer = null;
+    }
+    this.shadowRoot?.getElementById('camera-feed')?.classList.remove('is-shutter-flash');
+  }
+
   #clearWorkbenchDom() {
     this.#viewVersion += 1;
     this.#cropMode = false;
@@ -1266,6 +1278,14 @@ export class CopioScanner extends BaseElement {
     if (ocrBody) {
       ocrBody.innerHTML = '';
     }
+
+    if (this.#pageCount === 0) {
+      const tabWorkbench = /** @type {HTMLButtonElement|null} */ (shadow.getElementById('tab-workbench'));
+      if (tabWorkbench) {
+        tabWorkbench.disabled = true;
+        tabWorkbench.setAttribute('aria-disabled', 'true');
+      }
+    }
   }
 
   async #doSyncView() {
@@ -1288,9 +1308,14 @@ export class CopioScanner extends BaseElement {
 
       // Update tabs
       const tabViewfinder = shadow.getElementById('tab-viewfinder');
-      const tabWorkbench = shadow.getElementById('tab-workbench');
+      const tabWorkbench = /** @type {HTMLButtonElement|null} */ (shadow.getElementById('tab-workbench'));
       if (tabViewfinder) tabViewfinder.setAttribute('aria-selected', String(this.#stage === 'viewfinder'));
-      if (tabWorkbench) tabWorkbench.setAttribute('aria-selected', String(this.#stage === 'workbench'));
+      if (tabWorkbench) {
+        const hasPages = pages.length > 0;
+        tabWorkbench.disabled = !hasPages;
+        tabWorkbench.setAttribute('aria-disabled', String(!hasPages));
+        tabWorkbench.setAttribute('aria-selected', String(this.#stage === 'workbench'));
+      }
 
       // Viewfinder vs Workbench display
       const vfSection = shadow.getElementById('viewfinder-section');
@@ -2022,9 +2047,13 @@ export class CopioScanner extends BaseElement {
     if (this.#cameraStream && videoEl) {
       const cameraFeed = shadow?.getElementById('camera-feed');
       if (cameraFeed) {
-        cameraFeed.classList.remove('is-shutter-flash');
+        this.#clearShutterFlash();
         void cameraFeed.offsetWidth;
         cameraFeed.classList.add('is-shutter-flash');
+        this.#shutterFlashTimer = setTimeout(() => {
+          this.#shutterFlashTimer = null;
+          cameraFeed.classList.remove('is-shutter-flash');
+        }, 200);
       }
 
       // Cache current live tracked quad at snapshot time
@@ -2910,6 +2939,7 @@ export class CopioScanner extends BaseElement {
   set stage(val) {
     if (val === 'viewfinder' || val === 'workbench') {
       this.#stage = val;
+      this.#clearShutterFlash();
       if (val === 'workbench') {
         this.#stopCameraStream();
       }

@@ -59,17 +59,30 @@ describe('CPO-034: <copio-scanner> Embeddable Custom Element', () => {
       expect(wb.style.display).to.equal('none');
     });
 
-    it('provides stage switching via header tabs', () => {
+    it('provides stage switching via header tabs and disables Workbench tab when empty', async () => {
       const scanner = document.createElement('copio-scanner');
       fixtureContainer.appendChild(scanner);
 
       const tabWb = scanner.shadowRoot.querySelector('#tab-workbench');
-      tabWb.click();
-      expect(scanner.stage).to.equal('workbench');
-
       const tabVf = scanner.shadowRoot.querySelector('#tab-viewfinder');
+
+      // Initially empty: Workbench tab is disabled and clicking it does nothing
+      expect(tabWb.disabled).to.be.true;
+      expect(tabWb.getAttribute('aria-disabled')).to.equal('true');
+      tabWb.click();
+      expect(scanner.stage).to.equal('viewfinder');
+
+      // After adding a page: Workbench tab is enabled and header tabs switch stages
+      const file = await createTestImageFile('tab-switch.png', 80, 120);
+      await scanner.addFiles([file]);
+      expect(tabWb.disabled).to.be.false;
+      expect(tabWb.getAttribute('aria-disabled')).to.equal('false');
+
       tabVf.click();
       expect(scanner.stage).to.equal('viewfinder');
+
+      tabWb.click();
+      expect(scanner.stage).to.equal('workbench');
     });
 
     it('maintains both part="viewfinder" and part="workbench" in shadow DOM for ::part styling', () => {
@@ -692,8 +705,10 @@ describe('CPO-034: <copio-scanner> Embeddable Custom Element', () => {
       btnDelete.click();
       await new Promise((resolve) => setTimeout(resolve, 80));
 
-      // Automatically returned to viewfinder and all workbench DOM cleared
+      // Automatically returned to viewfinder, Workbench tab disabled, and all workbench DOM cleared
       expect(scanner.stage).to.equal('viewfinder');
+      expect(tabWorkbench.disabled).to.be.true;
+      expect(tabWorkbench.getAttribute('aria-disabled')).to.equal('true');
       expect(stageImg.hasAttribute('src')).to.be.false;
       expect(stageImg.style.display).to.equal('none');
       expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(0);
@@ -701,8 +716,14 @@ describe('CPO-034: <copio-scanner> Embeddable Custom Element', () => {
       expect(ocrSheet.style.display).to.equal('none');
       expect(ocrBody.innerHTML).to.equal('');
 
-      // Synchronously switch to workbench tab (camera → workbench) — deleted image must NOT be present even for 1 frame
+      // Clicking disabled Workbench tab does nothing and stays on viewfinder
       tabWorkbench.click();
+      expect(scanner.stage).to.equal('viewfinder');
+      expect(stageImg.hasAttribute('src')).to.be.false;
+      expect(stageImg.style.display).to.equal('none');
+
+      // Programmatic stage switch to workbench still never exposes deleted image
+      scanner.stage = 'workbench';
       expect(stageImg.hasAttribute('src')).to.be.false;
       expect(stageImg.style.display).to.equal('none');
       expect(filmstripScroll.querySelectorAll('.copio-thumb-img').length).to.equal(0);
@@ -711,14 +732,35 @@ describe('CPO-034: <copio-scanner> Embeddable Custom Element', () => {
       // After async syncView settles, scanner redirects back to viewfinder and stays clean
       await new Promise((resolve) => setTimeout(resolve, 60));
       expect(scanner.stage).to.equal('viewfinder');
+      expect(tabWorkbench.disabled).to.be.true;
       expect(stageImg.hasAttribute('src')).to.be.false;
       expect(stageImg.style.display).to.equal('none');
-
-      // Toggle viewfinder → workbench again via property
       tabViewfinder.click();
+      expect(scanner.stage).to.equal('viewfinder');
+    });
+
+    it('clears is-shutter-flash when switching stages so returning to camera never flashes white', async () => {
+      const scanner = document.createElement('copio-scanner');
+      scanner.setAttribute('mode', 'single');
+      fixtureContainer.appendChild(scanner);
+
+      const file = await createTestImageFile('shutter-flash.png', 100, 140, '#0284c7');
+      await scanner.addFiles([file]);
+
+      const shadow = scanner.shadowRoot;
+      const cameraFeed = shadow.querySelector('#camera-feed');
+
+      // Simulate shutter flash class left on #camera-feed from a camera capture
+      cameraFeed.classList.add('is-shutter-flash');
+
+      // Switching back to camera (viewfinder) must clear is-shutter-flash so CSS animation does not replay
+      scanner.stage = 'viewfinder';
+      expect(cameraFeed.classList.contains('is-shutter-flash')).to.be.false;
+
+      // Also verify switching to workbench clears is-shutter-flash
+      cameraFeed.classList.add('is-shutter-flash');
       scanner.stage = 'workbench';
-      expect(stageImg.hasAttribute('src')).to.be.false;
-      expect(stageImg.style.display).to.equal('none');
+      expect(cameraFeed.classList.contains('is-shutter-flash')).to.be.false;
     });
 
     it('restores #stage-img visibility and filmstrip cleanly when Undo is clicked after deleting the last page', async () => {
