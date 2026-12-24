@@ -18,6 +18,8 @@ jobs:
         node-version: '20.x'
         cache: 'npm'
     - run: npm ci
+    - name: Audit dependencies (high/critical)
+      run: npm audit --audit-level=high
     - run: npx playwright install chromium
     - run: npm run lint
     - run: npm run typecheck

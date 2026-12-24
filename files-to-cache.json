@@ -51,7 +51,6 @@
   "js/lib/qrcode.js",
   "js/lib/scanic-detector.js",
   "js/lib/shoelace.js",
-  "js/lib/sortable.esm.js",
   "js/lib/tesseract-worker.min.js",
   "js/lib/tesseract.min.js",
   "js/lib/tinybase-persister-indexed-db.js",

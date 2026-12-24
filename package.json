@@ -99,7 +99,7 @@
     "check:ci": "npm run lint && npm run typecheck && npm run build:sdk && npm run build:docs && npm run check:size && npm run check:consumer && npm test",
     "release": "node scripts/release.mjs",
     "release:verify": "node scripts/release.mjs --verify",
-    "test": "node --test test/engine-node.test.js test/handoff-node.test.js test/relay-node.test.js test/edge-fixtures-node.test.js test/release-node.test.js test/docs-build-node.test.js test/license-token-node.test.js test/license-manager-node.test.js test/feature-gating-node.test.js test/color-modes-node.test.js && web-test-runner --node-resolve"
+    "test": "node --test test/engine-node.test.js test/handoff-node.test.js test/relay-node.test.js test/edge-fixtures-node.test.js test/release-node.test.js test/docs-build-node.test.js test/license-token-node.test.js test/license-manager-node.test.js test/feature-gating-node.test.js test/color-modes-node.test.js test/security-node.test.js && web-test-runner --node-resolve"
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "^0.11.0",

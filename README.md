@@ -254,4 +254,5 @@ Runnable starter apps in [`examples/`](examples/README.md) (`npm i && npm run de
 
 - **Community / Open Source ([AGPL-3.0](LICENSE)):** Free for open-source projects, internal evaluation, and applications licensed under AGPL-3.0.
 - **Commercial License ([LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)):** One-time perpetual license for proprietary web applications and closed-source SaaS products (removes AGPL copyleft obligations and the Community watermark). Contact `license@copio.dev`.
+- **Security & Trust:** See [SECURITY.md](SECURITY.md), the [1-Page Security & Trust Summary](https://copio.dev/docs/security-trust.html), and the [CSP & Hardening Guide](https://copio.dev/docs/csp-hardening.html).
 - **Third-Party Notices:** Permissive licenses for vendored libraries are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

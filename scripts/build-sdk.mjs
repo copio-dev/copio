@@ -12,6 +12,7 @@
 
 import { rm, mkdir, cp, stat, readFile, writeFile } from 'fs/promises';
 import fs from 'fs';
+import crypto from 'crypto';
 import { execSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -257,6 +258,28 @@ async function buildSdk() {
 
   const cdnStat = await stat(path.join(distDir, 'cdn.js'));
   console.log(`   - dist/cdn.js: ${(cdnStat.size / 1024).toFixed(2)} KB (standalone CDN)`);
+
+  // 7. Generate Subresource Integrity (SRI) manifest for distributable bundles (CPO-35)
+  const sriTargets = ['cdn.js', 'scanner.js', 'handoff.js', 'index.js'];
+  /** @type {Record<string, { sha384: string, bytes: number }>} */
+  const sriFiles = {};
+  for (const rel of sriTargets) {
+    const abs = path.join(distDir, rel);
+    const buf = await readFile(abs);
+    const digest = crypto.createHash('sha384').update(buf).digest('base64');
+    sriFiles[`dist/${rel}`] = {
+      sha384: `sha384-${digest}`,
+      bytes: buf.byteLength,
+    };
+  }
+  const sriManifest = {
+    package: pkg.name,
+    version: sdkVersion,
+    algorithm: 'sha384',
+    files: sriFiles,
+  };
+  await writeFile(path.join(distDir, 'sri.json'), JSON.stringify(sriManifest, null, 2) + '\n', 'utf8');
+  console.log(`\n🔐 Generated dist/sri.json (CDN integrity: ${sriFiles['dist/cdn.js'].sha384})`);
 }
 
 buildSdk().catch((err) => {

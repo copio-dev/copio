@@ -62,18 +62,36 @@ export function decodeSessionToken(tokenStr) {
     throw new Error('Invalid handoff token string');
   }
   let json;
+  const safeReviver = (key, value) => {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      return undefined;
+    }
+    return value;
+  };
   try {
     const trimmed = tokenStr.trim();
     if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      json = JSON.parse(trimmed);
+      json = JSON.parse(trimmed, safeReviver);
     } else {
-      json = JSON.parse(base64UrlToUtf8(tokenStr));
+      json = JSON.parse(base64UrlToUtf8(tokenStr), safeReviver);
     }
   } catch (err) {
     throw new Error(`Failed to decode handoff token: ${err.message}`);
   }
 
-  if (!json.sessionId || !json.peerId || !json.pubKey || !json.expiresAt) {
+  if (
+    !json ||
+    typeof json !== 'object' ||
+    Array.isArray(json) ||
+    typeof json.sessionId !== 'string' ||
+    !json.sessionId ||
+    typeof json.peerId !== 'string' ||
+    !json.peerId ||
+    typeof json.pubKey !== 'string' ||
+    !json.pubKey ||
+    typeof json.expiresAt !== 'number' ||
+    !Number.isFinite(json.expiresAt)
+  ) {
     throw new Error('Malformed handoff token: missing required fields');
   }
 
@@ -81,7 +99,13 @@ export function decodeSessionToken(tokenStr) {
     throw new Error(`Handoff session token has expired at ${new Date(json.expiresAt).toISOString()}`);
   }
 
-  return json;
+  return {
+    v: typeof json.v === 'number' ? json.v : 1,
+    sessionId: json.sessionId,
+    peerId: json.peerId,
+    pubKey: json.pubKey,
+    expiresAt: json.expiresAt,
+  };
 }
 
 /**
