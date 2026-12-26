@@ -409,7 +409,10 @@ describe('CPO-052: Licence key format, Ed25519 signing & offline verification (N
     });
     assert.equal(bad.valid, false);
     assert.equal(bad.code, 'domain-mismatch');
-    assert.ok(bad.reason.includes('evil.example.com'));
+    assert.equal(
+      bad.reason,
+      'Licence key is not valid for host "evil.example.com" (allowed: documents.copio.dev, *.copio-documents.pages.dev)',
+    );
 
     // Unbound key works on any domain
     const unbound = await verifyLicenseToken(unboundToken, {
