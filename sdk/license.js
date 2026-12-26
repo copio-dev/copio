@@ -177,6 +177,8 @@ export function createCommercialLicenseError(feature, upgradeUrl = LICENSE_UPGRA
  * @typedef {object} LicenseManagerOptions
  * @property {Readonly<Record<string, string | Uint8Array | CryptoKey>>} [publicKeys]
  * @property {string} [buildDate]
+ * @property {string} [hostname]
+ * @property {boolean} [allowLocalhost]
  * @property {LicenseLogger | null} [logger]
  * @property {boolean} [silent]
  * @property {string} [upgradeUrl]
@@ -359,10 +361,12 @@ function safeLog(logger, level, message) {
   }
 }
 
-/** @type {{ publicKeys: Readonly<Record<string, string | Uint8Array | CryptoKey>>, buildDate: string, logger: LicenseLogger | null, silent: boolean, upgradeUrl: string }} */
+/** @type {{ publicKeys: Readonly<Record<string, string | Uint8Array | CryptoKey>>, buildDate: string, hostname: string | undefined, allowLocalhost: boolean | undefined, logger: LicenseLogger | null, silent: boolean, upgradeUrl: string }} */
 let globalConfig = {
   publicKeys: LICENSE_PUBLIC_KEYS,
   buildDate: BUILD_DATE,
+  hostname: undefined,
+  allowLocalhost: undefined,
   logger: typeof console !== 'undefined' ? console : null,
   silent: false,
   upgradeUrl: LICENSE_UPGRADE_URL,
@@ -437,6 +441,18 @@ export class LicenseManager {
   /** @returns {string} */
   #getBuildDate() {
     return this.#options.buildDate ?? globalConfig.buildDate;
+  }
+
+  /** @returns {string | undefined} */
+  #getHostname() {
+    return this.#options.hostname !== undefined ? this.#options.hostname : globalConfig.hostname;
+  }
+
+  /** @returns {boolean | undefined} */
+  #getAllowLocalhost() {
+    return this.#options.allowLocalhost !== undefined
+      ? this.#options.allowLocalhost
+      : globalConfig.allowLocalhost;
   }
 
   /** @returns {LicenseLogger | null} */
@@ -528,6 +544,8 @@ export class LicenseManager {
         verifyLicenseToken(normalized, {
           publicKeys: this.#getPublicKeys(),
           buildDate: this.#getBuildDate(),
+          hostname: this.#getHostname(),
+          allowLocalhost: this.#getAllowLocalhost(),
         }),
       )
       .then((result) => statusFromVerificationResult(result))
@@ -794,6 +812,8 @@ export class LicenseManager {
     if (!options || typeof options !== 'object') return;
     if (options.publicKeys !== undefined) globalConfig.publicKeys = options.publicKeys;
     if (options.buildDate !== undefined) globalConfig.buildDate = options.buildDate;
+    if (options.hostname !== undefined) globalConfig.hostname = options.hostname;
+    if (options.allowLocalhost !== undefined) globalConfig.allowLocalhost = options.allowLocalhost;
     if (options.logger !== undefined) globalConfig.logger = options.logger;
     if (options.silent !== undefined) globalConfig.silent = Boolean(options.silent);
     if (options.upgradeUrl !== undefined) globalConfig.upgradeUrl = options.upgradeUrl;
@@ -808,6 +828,8 @@ export class LicenseManager {
     globalConfig = {
       publicKeys: LICENSE_PUBLIC_KEYS,
       buildDate: BUILD_DATE,
+      hostname: undefined,
+      allowLocalhost: undefined,
       logger: typeof console !== 'undefined' ? console : null,
       silent: false,
       upgradeUrl: LICENSE_UPGRADE_URL,

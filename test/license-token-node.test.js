@@ -14,6 +14,7 @@ import {
   base64UrlDecode,
   parseIsoDateToMs,
   isBuildCoveredByUpdatesUntil,
+  isHostnameAllowedForDomains,
   validateLicensePayload,
   parseLicenseToken,
   generateLicenseKeyPair,
@@ -296,8 +297,127 @@ describe('CPO-052: Licence key format, Ed25519 signing & offline verification (N
           return true;
         },
       );
+
+      // 5. Verify token via CLI with --hostname (matching vs mismatched host)
+      const verifyHostOk = await execFileAsync('node', [
+        issueScript,
+        '--verify', issued.token,
+        '--public-key', keygenData.publicKey,
+        '--build-date', '2027-06-01',
+        '--hostname', 'sub.clitest.example',
+        '--json',
+      ]);
+      assert.equal(JSON.parse(verifyHostOk.stdout).valid, true);
+
+      await assert.rejects(
+        () => execFileAsync('node', [
+          issueScript,
+          '--verify', issued.token,
+          '--public-key', keygenData.publicKey,
+          '--build-date', '2027-06-01',
+          '--hostname', 'unauthorized.example',
+          '--json',
+        ]),
+        (err) => {
+          const parsed = JSON.parse(err.stdout);
+          assert.equal(parsed.valid, false);
+          assert.equal(parsed.code, 'domain-mismatch');
+          return true;
+        },
+      );
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('enforces payload.domains against runtime hostname with wildcard and localhost support (CPO-38)', async () => {
+    // Direct helper checks
+    assert.equal(isHostnameAllowedForDomains('any.example.com', undefined), true);
+    assert.equal(isHostnameAllowedForDomains('any.example.com', []), true);
+    assert.equal(isHostnameAllowedForDomains('DOCUMENTS.COPIO.DEV.', ['documents.copio.dev']), true);
+    assert.equal(isHostnameAllowedForDomains('preview.copio-documents.pages.dev', ['*.copio-documents.pages.dev']), true);
+    assert.equal(isHostnameAllowedForDomains('copio-documents.pages.dev', ['*.copio-documents.pages.dev']), false);
+    assert.equal(isHostnameAllowedForDomains('evilcopio.dev', ['*.copio.dev']), false);
+    assert.equal(isHostnameAllowedForDomains('localhost', ['documents.copio.dev']), true);
+    assert.equal(isHostnameAllowedForDomains('127.0.0.1', ['documents.copio.dev']), true);
+    assert.equal(isHostnameAllowedForDomains('[::1]', ['documents.copio.dev']), true);
+    assert.equal(isHostnameAllowedForDomains('app.localhost', ['documents.copio.dev']), true);
+    assert.equal(
+      isHostnameAllowedForDomains('localhost', ['documents.copio.dev'], { allowLocalhost: false }),
+      false,
+    );
+
+    const pair = await generateLicenseKeyPair();
+    const publicKeys = { 'k2026-dom': pair.publicKeyBase64Url };
+
+    const { token: boundToken } = await signLicensePayload(
+      {
+        keyId: 'k2026-dom',
+        customer: 'Copio Documents',
+        tier: 'enterprise',
+        issuedAt: '2026-12-01',
+        updatesUntil: '2027-12-01',
+        domains: ['documents.copio.dev', '*.copio-documents.pages.dev'],
+      },
+      pair.privateKey,
+    );
+
+    const { token: unboundToken } = await signLicensePayload(
+      {
+        keyId: 'k2026-dom',
+        customer: 'Unbound Corp',
+        tier: 'pro',
+        issuedAt: '2026-12-01',
+        updatesUntil: '2027-12-01',
+      },
+      pair.privateKey,
+    );
+
+    const buildDate = '2026-12-26T00:00:00.000Z';
+
+    // Exact match
+    const exact = await verifyLicenseToken(boundToken, {
+      publicKeys,
+      buildDate,
+      hostname: 'documents.copio.dev',
+    });
+    assert.equal(exact.valid, true);
+    assert.equal(exact.code, 'valid');
+
+    // Wildcard subdomain match
+    const preview = await verifyLicenseToken(boundToken, {
+      publicKeys,
+      buildDate,
+      hostname: 'feature-cpo-38.copio-documents.pages.dev',
+    });
+    assert.equal(preview.valid, true);
+    assert.equal(preview.code, 'valid');
+
+    // Localhost allowed by default
+    const local = await verifyLicenseToken(boundToken, {
+      publicKeys,
+      buildDate,
+      hostname: 'localhost',
+    });
+    assert.equal(local.valid, true);
+
+    // Unauthorized domain rejected
+    const bad = await verifyLicenseToken(boundToken, {
+      publicKeys,
+      buildDate,
+      hostname: 'evil.example.com',
+    });
+    assert.equal(bad.valid, false);
+    assert.equal(bad.code, 'domain-mismatch');
+    assert.match(bad.reason, /evil\.example\.com/);
+
+    // Unbound key works on any domain
+    const unbound = await verifyLicenseToken(unboundToken, {
+      publicKeys,
+      buildDate,
+      hostname: 'anywhere.example.com',
+    });
+    assert.equal(unbound.valid, true);
+    assert.equal(unbound.code, 'valid');
   });
 });

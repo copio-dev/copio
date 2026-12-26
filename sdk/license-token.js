@@ -63,7 +63,7 @@ const textDecoder = new TextDecoder('utf-8', { fatal: true });
  */
 
 /**
- * @typedef {'valid' | 'missing' | 'malformed' | 'invalid-payload' | 'unknown-key-id' | 'invalid-signature' | 'expired' | 'crypto-unavailable'} LicenseVerificationCode
+ * @typedef {'valid' | 'missing' | 'malformed' | 'invalid-payload' | 'unknown-key-id' | 'invalid-signature' | 'expired' | 'domain-mismatch' | 'crypto-unavailable'} LicenseVerificationCode
  */
 
 /**
@@ -495,19 +495,99 @@ export async function signLicensePayload(payloadInput, privateKeyInput) {
 }
 
 /**
+ * Normalize a hostname or domain pattern for case-insensitive comparison.
+ * @param {string} raw
+ * @returns {string}
+ */
+function normalizeHostname(raw) {
+  if (typeof raw !== 'string') return '';
+  let host = raw.trim().toLowerCase();
+  if (!host) return '';
+  if (host.startsWith('[') && host.endsWith(']')) {
+    host = host.slice(1, -1);
+  }
+  if (host.endsWith('.')) {
+    host = host.slice(0, -1);
+  }
+  return host;
+}
+
+/**
+ * Check whether a normalized hostname is a local development host.
+ * @param {string} normalizedHost
+ * @returns {boolean}
+ */
+function isLocalhostHostname(normalizedHost) {
+  return (
+    normalizedHost === 'localhost' ||
+    normalizedHost === '127.0.0.1' ||
+    normalizedHost === '::1' ||
+    normalizedHost.endsWith('.localhost')
+  );
+}
+
+/**
+ * Check whether `hostname` is permitted by an optional list of allowed domain patterns.
+ * Supports exact matches (`documents.copio.dev`) and wildcard subdomain matches (`*.copio.dev`).
+ * Localhost hosts (`localhost`, `127.0.0.1`, `::1`, `*.localhost`) are allowed by default
+ * so local development and automated tests work with domain-restricted production keys.
+ *
+ * @param {string | undefined | null} hostname
+ * @param {readonly string[] | undefined} allowedDomains
+ * @param {{ allowLocalhost?: boolean }} [options]
+ * @returns {boolean}
+ */
+export function isHostnameAllowedForDomains(hostname, allowedDomains, options = {}) {
+  if (!Array.isArray(allowedDomains) || allowedDomains.length === 0) {
+    return true;
+  }
+  const host = normalizeHostname(hostname || '');
+  if (!host) {
+    return true;
+  }
+  if (options.allowLocalhost !== false && isLocalhostHostname(host)) {
+    return true;
+  }
+  for (const pattern of allowedDomains) {
+    const normalizedPattern = normalizeHostname(pattern);
+    if (!normalizedPattern) continue;
+    if (normalizedPattern === '*' || normalizedPattern === host) {
+      return true;
+    }
+    if (normalizedPattern.startsWith('*.')) {
+      const base = normalizedPattern.slice(2);
+      if (base.length > 0 && host.endsWith(`.${base}`)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
  * Verify a Copio licence token completely offline using WebCrypto Ed25519.
- * Never throws on malformed, unknown, tampered, or expired tokens.
+ * Never throws on malformed, unknown, tampered, expired, or domain-mismatched tokens.
  *
  * @param {string} token
  * @param {{
  *   publicKeys?: Readonly<Record<string, string | Uint8Array | CryptoKey>>,
- *   buildDate?: string
+ *   buildDate?: string,
+ *   hostname?: string,
+ *   allowLocalhost?: boolean
  * }} [options]
  * @returns {Promise<LicenseVerificationResult>}
  */
 export async function verifyLicenseToken(token, options = {}) {
   const buildDate = options.buildDate ?? BUILD_DATE;
   const publicKeys = options.publicKeys ?? LICENSE_PUBLIC_KEYS;
+  const effectiveHostname =
+    options.hostname !== undefined
+      ? options.hostname
+      : (typeof globalThis !== 'undefined' &&
+          globalThis.location &&
+          typeof globalThis.location.hostname === 'string'
+          ? globalThis.location.hostname
+          : '');
 
   const parsedResult = parseLicenseToken(token);
   if (!parsedResult.ok) {
@@ -602,6 +682,24 @@ export async function verifyLicenseToken(token, options = {}) {
       reason: `Licence updates ended on ${payload.updatesUntil}, before this SDK build (${buildDate})`,
       payload,
       expiredForBuild: true,
+      buildDate,
+    };
+  }
+
+  if (
+    payload.domains &&
+    payload.domains.length > 0 &&
+    !isHostnameAllowedForDomains(effectiveHostname, payload.domains, {
+      allowLocalhost: options.allowLocalhost,
+    })
+  ) {
+    const normalizedHost = normalizeHostname(effectiveHostname);
+    return {
+      valid: false,
+      code: 'domain-mismatch',
+      reason: `Licence key is not valid for host "${normalizedHost}" (allowed: ${payload.domains.join(', ')})`,
+      payload,
+      expiredForBuild: false,
       buildDate,
     };
   }

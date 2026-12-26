@@ -59,6 +59,7 @@ Commands:
   --verify <token>             Verify a licence token offline
     --public-key <base64url>   Raw 32-byte Ed25519 public key (base64url); defaults to embedded key ring
     --build-date <date>        Override SDK build date for perpetual check
+    --hostname <host>          Optional runtime hostname to test against payload.domains
     --json                     Output JSON verification result
 
   --help, -h                   Show this help message`);
@@ -137,6 +138,7 @@ async function runVerify(values) {
   const result = await verifyLicenseToken(token, {
     publicKeys,
     buildDate: values['build-date'] || undefined,
+    hostname: values.hostname || undefined,
   });
 
   if (values.json) {
@@ -226,6 +228,7 @@ async function main() {
       'private-key-env': { type: 'string' },
       'public-key': { type: 'string' },
       'build-date': { type: 'string' },
+      hostname: { type: 'string' },
       out: { type: 'string' },
       json: { type: 'boolean', default: false },
     },
