@@ -345,4 +345,46 @@ describe('CPO-053: LicenseManager (client-side offline verification)', () => {
 
     assert.equal(formatLicenseMessage(res), null);
   });
+
+  it('enforces payload.domains in LicenseManager and degrades to community on mismatch (CPO-38)', async () => {
+    const pair = await generateLicenseKeyPair();
+    const logger = createMockLogger();
+
+    const { token } = await signLicensePayload(
+      {
+        keyId: 'k-dom',
+        customer: 'Copio Cards',
+        tier: 'enterprise',
+        issuedAt: '2026-12-01',
+        updatesUntil: '2027-12-01',
+        domains: ['cards.copio.dev', '*.copio-cards.pages.dev'],
+      },
+      pair.privateKey,
+    );
+
+    LicenseManager.configure({
+      publicKeys: { 'k-dom': pair.publicKeyBase64Url },
+      buildDate: '2026-12-26T00:00:00.000Z',
+      hostname: 'cards.copio.dev',
+      logger,
+    });
+
+    const allowed = await LicenseManager.setLicenseKey(token);
+    assert.equal(allowed.state, 'valid');
+    assert.equal(allowed.valid, true);
+    assert.equal(allowed.tier, 'enterprise');
+    assert.equal(logger.logs.warn.length, 0);
+
+    // Switch to unauthorized hostname -> degrades safely to community
+    LicenseManager.configure({ hostname: 'copycat.example.com' });
+    const rejected = await LicenseManager.whenReady();
+    assert.equal(rejected.state, 'invalid');
+    assert.equal(rejected.valid, false);
+    assert.equal(rejected.tier, 'community');
+    assert.equal(rejected.code, 'domain-mismatch');
+    assert.equal(LicenseManager.isValid(), false);
+    assert.equal(LicenseManager.getTier(), 'community');
+    assert.equal(logger.logs.warn.length, 1);
+    assert.match(logger.logs.warn[0], /domain-mismatch/);
+  });
 });
